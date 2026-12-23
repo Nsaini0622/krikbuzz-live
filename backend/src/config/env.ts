@@ -1,0 +1,49 @@
+
+import dotenv from 'dotenv'
+import { z } from 'zod'
+
+dotenv.config()
+
+const envSchema = z.object({
+  NODE_ENV: z
+    .enum(['development', 'test', 'production'])
+    .default('development'),
+
+  PORT: z.coerce.number().int().positive().default(5000),
+
+  DATABASE_URL: z.string().min(1),
+
+  CLIENT_URL: z.string().url(),
+
+  JWT_SECRET: z.string().min(32),
+
+  JWT_EXPIRES_IN: z.string().default('7d'),
+
+  MATCH_ID: z.string().default('demo'),
+
+  BALL_INTERVAL_MS: z.coerce
+    .number()
+    .int()
+    .min(100)
+    .max(3000)
+    .default(3000),
+
+  AI_PROVIDER: z.string().default('groq'),
+
+  AI_API_KEY: z.string().optional(),
+
+  AI_MODEL: z.string().optional(),
+})
+
+const result = envSchema.safeParse(process.env)
+
+if (!result.success) {
+  console.error(
+    'Invalid environment configuration:',
+    result.error.flatten().fieldErrors
+  )
+
+  throw new Error('Environment validation failed')
+}
+
+export const env = result.data
