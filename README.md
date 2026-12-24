@@ -105,21 +105,16 @@ From the frontend directory:
 
 ## Development Status
 
-- [x] Frontend foundation
-- [x] Backend foundation
-- [x] PostgreSQL and Prisma setup
-- [x] Health API
-- [x] Initial demo match
-- [x] WebSocket connection foundation
-- [x] Initial automated tests
-- [ ] Authentication and roles
+- [x] Complete database schema
+- [x] Authentication and roles
+- [x] Signup and login UI
+- [x] Admin authorization
+- [x] Authentication security tests
 - [ ] Cricket ball simulator
 - [ ] Persistent ball events and replay
 - [ ] Predictions and leaderboard
 - [ ] Fan chat and moderation
 - [ ] AI commentary and Q&A
-- [ ] Redis scaling
-- [ ] Production deployment
 
 ## Disclaimer
 

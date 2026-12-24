@@ -8,6 +8,7 @@ import { env } from './config/env'
 
 import healthRoutes from './routes/health.routes'
 import matchRoutes from './routes/match.routes'
+import authRoutes from './routes/auth.routes'
 
 import {
   notFound,
@@ -27,7 +28,9 @@ app.use(
   })
 )
 
-app.use(express.json({ limit: '16kb' }))
+app.use(express.json({
+  limit: '16kb',
+}))
 
 if (env.NODE_ENV !== 'test') {
   app.use(morgan('dev'))
@@ -42,6 +45,7 @@ app.get('/', (_req, res) => {
 })
 
 app.use('/api/health', healthRoutes)
+app.use('/api/auth', authRoutes)
 app.use('/api/matches', matchRoutes)
 
 app.use(notFound)

@@ -17,9 +17,11 @@ const envSchema = z.object({
 
   JWT_SECRET: z.string().min(32),
 
-  JWT_EXPIRES_IN: z.string().default('7d'),
+  JWT_EXPIRES_IN: z
+    .enum(['1h', '1d', '7d', '30d'])
+    .default('7d'),
 
-  MATCH_ID: z.string().default('demo'),
+  MATCH_ID: z.literal('demo').default('demo'),
 
   BALL_INTERVAL_MS: z.coerce
     .number()
@@ -29,10 +31,12 @@ const envSchema = z.object({
     .default(3000),
 
   AI_PROVIDER: z.string().default('groq'),
-
   AI_API_KEY: z.string().optional(),
-
   AI_MODEL: z.string().optional(),
+
+  ADMIN_NAME: z.string().default('Krikbuzz Admin'),
+  ADMIN_EMAIL: z.string().email().optional(),
+  ADMIN_PASSWORD: z.string().min(12).optional(),
 })
 
 const result = envSchema.safeParse(process.env)

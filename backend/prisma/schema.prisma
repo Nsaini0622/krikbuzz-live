@@ -1,4 +1,3 @@
-
 generator client {
   provider = "prisma-client-js"
 }
@@ -19,32 +18,212 @@ enum MatchStatus {
   COMPLETED
 }
 
-model User {
-  id           String   @id @default(uuid())
-  name         String
-  email        String   @unique
-  passwordHash String
-  role         Role     @default(FAN)
+enum ExtraType {
+  NONE
+  WIDE
+  NO_BALL
+  BYE
+  LEG_BYE
+}
 
-  createdAt    DateTime @default(now())
-  updatedAt    DateTime @updatedAt
+enum PredictionBucket {
+  RUNS_0_5
+  RUNS_6_10
+  RUNS_11_PLUS
+}
+
+enum PredictionStatus {
+  PENDING
+  LOCKED
+  SCORED
+  CANCELLED
+}
+
+model User {
+  id           String @id @default(uuid())
+  name         String
+  email        String @unique
+  passwordHash String
+  role         Role   @default(FAN)
+
+  predictions  Prediction[]
+  chatMessages ChatMessage[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 }
 
 model Match {
-  id           String      @id
+  id     String      @id
+  name   String
+  teamA  String
+  teamB  String
+  status MatchStatus @default(UPCOMING)
+
+  currentCycle Int @default(1)
+  innings      Int @default(1)
+  lastSeq      Int @default(0)
+
+  runs       Int @default(0)
+  wickets    Int @default(0)
+  legalBalls Int @default(0)
+
+  players      Player[]
+  inningsData  Innings[]
+  balls        Ball[]
+  predictions  Prediction[]
+  chatMessages ChatMessage[]
+  summaries    InningsSummary[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Player {
+  id           String @id @default(uuid())
+  matchId      String
   name         String
-  teamA        String
-  teamB        String
-  status       MatchStatus @default(UPCOMING)
+  team         String
+  battingOrder Int
 
-  currentCycle Int         @default(1)
-  innings      Int         @default(1)
-  lastSeq      Int         @default(0)
+  match Match @relation(fields: [matchId], references: [id], onDelete: Cascade)
 
-  runs         Int         @default(0)
-  wickets      Int         @default(0)
-  legalBalls   Int         @default(0)
+  battingBalls Ball[] @relation("Batter")
+  bowlingBalls Ball[] @relation("Bowler")
+  dismissals   Ball[] @relation("DismissedPlayer")
 
-  createdAt    DateTime    @default(now())
-  updatedAt    DateTime    @updatedAt
+  createdAt DateTime @default(now())
+
+  @@unique([matchId, team, battingOrder])
+  @@index([matchId, team])
+}
+
+model Innings {
+  id      String @id @default(uuid())
+  matchId String
+  cycle   Int
+  number  Int
+
+  battingTeam String
+  bowlingTeam String
+
+  runs       Int @default(0)
+  wickets    Int @default(0)
+  legalBalls Int @default(0)
+
+  target    Int?
+  completed Boolean @default(false)
+
+  startedAt DateTime  @default(now())
+  endedAt   DateTime?
+
+  match Match @relation(fields: [matchId], references: [id], onDelete: Cascade)
+
+  @@unique([matchId, cycle, number])
+}
+
+model Ball {
+  id      String @id @default(uuid())
+  matchId String
+  seq     Int
+
+  cycle      Int
+  innings    Int
+  over       Int
+  ballInOver Int
+
+  batterId String
+  bowlerId String
+
+  batterRuns Int @default(0)
+  extraRuns  Int @default(0)
+  totalRuns  Int @default(0)
+
+  extraType ExtraType @default(NONE)
+  isLegal   Boolean   @default(true)
+
+  isWicket          Boolean @default(false)
+  wicketType        String?
+  dismissedPlayerId String?
+
+  scoreAfter      Int
+  wicketsAfter    Int
+  legalBallsAfter Int
+
+  commentary       String?
+  commentarySource String?
+
+  createdAt DateTime @default(now())
+
+  match Match @relation(fields: [matchId], references: [id], onDelete: Cascade)
+
+  batter Player @relation("Batter", fields: [batterId], references: [id])
+
+  bowler Player @relation("Bowler", fields: [bowlerId], references: [id])
+
+  dismissedPlayer Player? @relation("DismissedPlayer", fields: [dismissedPlayerId], references: [id])
+
+  @@unique([matchId, seq])
+  @@index([matchId, cycle, innings, over])
+  @@index([matchId, cycle, innings, batterId])
+  @@index([matchId, cycle, innings, bowlerId])
+}
+
+model Prediction {
+  id      String @id @default(uuid())
+  userId  String
+  matchId String
+
+  cycle   Int
+  innings Int
+  over    Int
+
+  bucket PredictionBucket
+  status PredictionStatus @default(PENDING)
+
+  points     Int  @default(0)
+  actualRuns Int?
+
+  createdAt DateTime  @default(now())
+  scoredAt  DateTime?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  match Match @relation(fields: [matchId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, matchId, cycle, innings, over])
+  @@index([matchId, cycle, innings, over, status])
+  @@index([matchId, userId])
+}
+
+model ChatMessage {
+  id      String @id @default(uuid())
+  userId  String
+  matchId String
+  text    String
+
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  match Match @relation(fields: [matchId], references: [id], onDelete: Cascade)
+
+  @@index([matchId, createdAt])
+  @@index([userId, createdAt])
+}
+
+model InningsSummary {
+  id      String @id @default(uuid())
+  matchId String
+  cycle   Int
+  innings Int
+
+  highlights Json
+  source     String
+
+  createdAt DateTime @default(now())
+
+  match Match @relation(fields: [matchId], references: [id], onDelete: Cascade)
+
+  @@unique([matchId, cycle, innings])
 }
