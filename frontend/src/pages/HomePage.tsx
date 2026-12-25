@@ -1,157 +1,244 @@
-import {
-  LoaderCircle,
-  RefreshCw,
-} from "lucide-react";
+import { useState } from "react";
 
-import Navbar from "../components/layout/Navbar";
+import MatchNavbar from "../components/layout/MatchNavbar";
+import MatchHeader from "../components/match/MatchHeader";
+import DetailedScoreboard from "../components/match/DetailedScoreboard";
+import RecentOvers from "../components/match/RecentOvers";
+import CommentaryFeed from "../components/match/CommentaryFeed";
 
-import ConnectionStatus from
-  "../components/ui/ConnectionStatus";
+import ScorecardPanel from "../components/scorecard/ScorecardPanel";
 
-import LiveScoreboard from
-  "../components/scoreboard/LiveScoreboard";
+import LoadingSkeleton from "../components/ui/LoadingSkeleton";
+import ErrorState from "../components/ui/ErrorState";
 
-import RecentBalls from
-  "../components/scoreboard/RecentBalls";
+import { useLiveMatch } from "../hooks/useLiveMatch";
+import { useScorecard } from "../hooks/useScorecard";
 
-import BallFeed from
-  "../components/commentary/BallFeed";
+import { useMatchStore } from "../stores/match.store";
+import { useThemeStore } from "../stores/theme.store";
 
-import {
-  useMatchStore,
-} from "../stores/match.store";
+type View = "live" | "scorecard" | "commentary" | "overs";
 
-import {
-  useLiveMatch,
-} from "../hooks/useLiveMatch";
+const views: {
+  id: View;
+  label: string;
+}[] = [
+  { id: "live", label: "Live" },
+  { id: "scorecard", label: "Scorecard" },
+  { id: "commentary", label: "Commentary" },
+  { id: "overs", label: "Overs" },
+];
 
 export default function HomePage() {
-  const { connected, status } =
-  useLiveMatch("demo");
+  const [view, setView] = useState<View>("live");
 
-const lastSeq = useMatchStore(
-  (state) => state.lastReceivedSeq
-);
+  const theme = useThemeStore((state) => state.theme);
 
-  const match = useMatchStore(
-    (state) => state.match
+  const { status } = useLiveMatch("demo");
+
+  const match = useMatchStore((state) => state.match);
+  const balls = useMatchStore((state) => state.balls);
+  const loading = useMatchStore((state) => state.loading);
+  const error = useMatchStore((state) => state.error);
+
+  const lastSeq = useMatchStore(
+    (state) => state.lastReceivedSeq
   );
 
-  const balls = useMatchStore(
-    (state) => state.balls
-  );
+  const {
+    scorecard,
+    loading: scorecardLoading,
+    error: scorecardError,
+    retry: retryScorecard,
+  } = useScorecard("demo");
 
-  const loading = useMatchStore(
-    (state) => state.loading
-  );
+  const currentScorecard =
+    scorecard?.cycle === match?.currentCycle
+      ? scorecard
+      : null;
 
-  const error = useMatchStore(
-    (state) => state.error
-  );
-
-  const loadMatch = useMatchStore(
-    (state) => state.loadMatch
-  );
+  const currentInnings =
+    currentScorecard?.innings.find(
+      (item) => item.number === match?.innings
+    );
 
   const currentBalls = balls.filter(
-    (ball) =>
-      ball.cycle === match?.currentCycle &&
-      ball.innings === match?.innings
+    (ball) => ball.cycle === match?.currentCycle
   );
 
+  function renderScorecard() {
+    if (currentScorecard) {
+      return (
+        <ScorecardPanel
+          key={currentScorecard.cycle}
+          scorecard={currentScorecard}
+        />
+      );
+    }
+
+    if (scorecardError) {
+      return (
+        <ErrorState
+          message={scorecardError}
+          onRetry={retryScorecard}
+        />
+      );
+    }
+
+    if (scorecardLoading || !currentScorecard) {
+      return <LoadingSkeleton />;
+    }
+
+    return null;
+  }
+
   return (
-    <div className="min-h-screen bg-[#090e14]
-      text-slate-100"
-    >
-      <Navbar />
+    <div className="kb-app" data-theme={theme}>
+      <a className="kb-skip-link" href="#match-centre">
+        Skip to match centre
+      </a>
 
-      <main className="mx-auto max-w-7xl
-        px-4 py-6 sm:px-6 lg:px-8"
+      <MatchNavbar />
+
+      <main
+        id="match-centre"
+        className="kb-container kb-stack"
       >
-        <div className="mb-6">
-          <p className="text-xs font-semibold
-            uppercase tracking-widest
-            text-emerald-400"
-          >
-            Match centre
-          </p>
+        {!match && loading && <LoadingSkeleton />}
 
-          <h1 className="mt-2 text-2xl
-            font-bold sm:text-3xl"
-          >
-            Live Cricket
-          </h1>
-
-          <p className="mt-2 text-sm
-            text-slate-400"
-          >
-            Real-time simulated T20 match
-          </p>
-        </div>
-
-        {loading && !match && (
-          <div
-            role="status"
-            className="flex items-center
-            justify-center gap-3 py-20"
-          >
-            <LoaderCircle
-              className="animate-spin
-              text-emerald-400"
-            />
-
-            Loading match...
-          </div>
-        )}
-
-        {error && (
-          <div
-            role="alert"
-            className="mb-4 rounded-xl border
-            border-red-900 bg-red-950/30 p-5"
-          >
-            <p className="text-red-300">
-              {error}
-            </p>
-
-            <button
-              onClick={() => void loadMatch()}
-              className="mt-4 flex items-center
-              gap-2 rounded-lg bg-slate-800
-              px-4 py-2 text-sm"
-            >
-              <RefreshCw size={16} />
-              Try again
-            </button>
-          </div>
+        {!match && !loading && (
+          <ErrorState
+            message={error ?? "Match unavailable"}
+            onRetry={() => window.location.reload()}
+          />
         )}
 
         {match && (
-          <div className="grid gap-5
-            lg:grid-cols-[1fr_1fr]"
-          >
-
-            <ConnectionStatus
-  status={status}
-  lastSeq={lastSeq}
+          <>
+            <MatchHeader
+              match={match}
+              status={status}
+              lastSeq={lastSeq}
             />
-            
-            
-            <div className="space-y-5">
-              <LiveScoreboard
-                match={match}
-                connected={connected}
-              />
 
-              <RecentBalls
-                balls={currentBalls}
-              />
+            {status !== "live" && (
+              <div
+                className="kb-card kb-small kb-muted"
+                role="status"
+              >
+                {status === "offline"
+                  ? "You are offline. Showing the last available score."
+                  : "Synchronizing live match data..."}
+              </div>
+            )}
+
+            <DetailedScoreboard
+              match={match}
+              scorecard={currentScorecard}
+            />
+
+            {scorecardError && currentScorecard && (
+              <div className="kb-card kb-small">
+                <p className="kb-muted">
+                  Detailed statistics may be outdated.
+                  Live scores will continue updating.
+                </p>
+
+                <button
+                  className="kb-button"
+                  onClick={retryScorecard}
+                >
+                  Refresh statistics
+                </button>
+              </div>
+            )}
+
+            <div className="kb-grid">
+              <section
+                id="match-details"
+                className="kb-card kb-stack"
+              >
+                <div
+                  className="kb-tabs"
+                  role="group"
+                  aria-label="Match centre views"
+                >
+                  {views.map((item) => (
+                    <button
+                      key={item.id}
+                      className="kb-tab"
+                      aria-pressed={view === item.id}
+                      onClick={() => setView(item.id)}
+                    >
+                      {item.label}
+                    </button>
+                  ))}
+                </div>
+
+                {view === "live" && (
+                  <CommentaryFeed balls={currentBalls} />
+                )}
+
+                {view === "scorecard" && renderScorecard()}
+
+                {view === "commentary" && (
+                  <CommentaryFeed balls={balls} />
+                )}
+
+                {view === "overs" && (
+                  <RecentOvers
+                    overs={currentInnings?.recentOvers ?? []}
+                  />
+                )}
+              </section>
+
+              <aside className="kb-stack">
+                <div className="kb-card">
+                  <RecentOvers
+                    overs={currentInnings?.recentOvers ?? []}
+                  />
+                </div>
+
+                <section className="kb-card kb-stack">
+                  <h2 className="kb-heading">
+                    Match information
+                  </h2>
+
+                  <div className="kb-row kb-between">
+                    <span className="kb-muted">Format</span>
+                    <strong>T20</strong>
+                  </div>
+
+                  <div className="kb-row kb-between">
+                    <span className="kb-muted">Match ID</span>
+                    <strong>{match.id}</strong>
+                  </div>
+
+                  <div className="kb-row kb-between">
+                    <span className="kb-muted">Cycle</span>
+                    <strong>{match.currentCycle}</strong>
+                  </div>
+
+                  <div className="kb-row kb-between">
+                    <span className="kb-muted">Sequence</span>
+                    <strong>{lastSeq}</strong>
+                  </div>
+
+                  <div className="kb-row kb-between">
+                    <span className="kb-muted">Source</span>
+                    <strong>Simulator</strong>
+                  </div>
+                </section>
+              </aside>
             </div>
-
-            <BallFeed balls={balls} />
-          </div>
+          </>
         )}
       </main>
+
+      <footer className="kb-container kb-small kb-muted">
+        Krikbuzz Live · Real-time cricket match centre.
+        Scores are generated by a demonstration simulator.
+      </footer>
     </div>
   );
 }

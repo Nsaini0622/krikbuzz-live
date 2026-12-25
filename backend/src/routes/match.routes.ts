@@ -1,5 +1,6 @@
 import { Router } from "express";
 import { Role } from "@prisma/client";
+import { scorecardController } from "../controllers/scorecard.controller";
 
 import {
   authenticate,
@@ -33,5 +34,7 @@ router.post(
   requireRole(Role.ADMIN),
   simulate
 );
+
+router.get("/:id/scorecard", scorecardController);
 
 export default router;
