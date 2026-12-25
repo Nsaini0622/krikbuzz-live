@@ -1,82 +1,118 @@
+import { createServer } from "http";
 
-import { createServer } from 'http'
-
-import app from './app'
-import { env } from './config/env'
+import app from "./app";
+import { env } from "./config/env";
 
 import {
   connectDatabase,
   disconnectDatabase,
-} from './config/database'
+} from "./config/database";
 
 import {
   initializeWebSocket,
-} from './websocket/hub'
+  broadcastToMatch,
+} from "./websocket/hub";
 
 import {
-  initializeDemoMatch,
-} from './services/match.service'
+  seedDemoMatch,
+} from "./services/match.service";
+
+import {
+  configureSimulator,
+  startSimulator,
+  stopSimulator,
+} from "./simulator/simulator.service";
 
 async function startServer() {
-  await connectDatabase()
-  await initializeDemoMatch()
+  await connectDatabase();
 
-  const server = createServer(app)
+  await seedDemoMatch();
 
-  const wss = initializeWebSocket(server)
+  const server = createServer(app);
+
+  const wss = initializeWebSocket(server);
+
+  configureSimulator((matchId, event) => {
+    broadcastToMatch(matchId, event);
+  });
 
   server.listen(env.PORT, () => {
-    console.log('')
-    console.log('==============================')
-    console.log('Krikbuzz Live API')
-    console.log(`HTTP: http://localhost:${env.PORT}`)
     console.log(
-      `WS: ws://localhost:${env.PORT}/ws`
-    )
-    console.log(`Environment: ${env.NODE_ENV}`)
-    console.log('==============================')
-  })
+      `Server running on http://localhost:${env.PORT}`
+    );
 
-  let shuttingDown = false
+    if (env.NODE_ENV !== "test") {
+      startSimulator();
+    }
+  });
+
+  let shuttingDown = false;
 
   async function shutdown(signal: string) {
-    if (shuttingDown) return
+    if (shuttingDown) return;
 
-    shuttingDown = true
+    shuttingDown = true;
 
-    console.log(`Received ${signal}. Shutting down...`)
-
-    for (const client of wss.clients) {
-      client.terminate()
-    }
-
-    wss.close()
-
-    server.close(async () => {
-      try {
-        await disconnectDatabase()
-        process.exit(0)
-      } catch (error) {
-        console.error(error)
-        process.exit(1)
-      }
-    })
+    console.log(
+      `Received ${signal}. Shutting down...`
+    );
 
     setTimeout(() => {
-      process.exit(1)
-    }, 10000).unref()
+      process.exit(1);
+    }, 10000).unref();
+
+    try {
+      const httpClosed = new Promise<void>(
+        (resolve, reject) => {
+          server.close((error) => {
+            if (error) reject(error);
+            else resolve();
+          });
+        }
+      );
+
+      const simulatorStopped = stopSimulator();
+
+      for (const client of wss.clients) {
+        client.terminate();
+      }
+
+      const wsClosed = new Promise<void>(
+        (resolve, reject) => {
+          wss.close((error) => {
+            if (error) reject(error);
+            else resolve();
+          });
+        }
+      );
+
+      await Promise.all([
+        httpClosed,
+        wsClosed,
+        simulatorStopped,
+      ]);
+
+      await disconnectDatabase();
+
+      console.log("Server stopped successfully");
+
+      process.exit(0);
+    } catch (error) {
+      console.error("Shutdown error:", error);
+      process.exit(1);
+    }
   }
 
-  process.on('SIGINT', () => {
-    void shutdown('SIGINT')
-  })
+  process.on("SIGINT", () => {
+    void shutdown("SIGINT");
+  });
 
-  process.on('SIGTERM', () => {
-    void shutdown('SIGTERM')
-  })
+  process.on("SIGTERM", () => {
+    void shutdown("SIGTERM");
+  });
 }
 
 startServer().catch((error) => {
-  console.error('Failed to start server:', error)
-  process.exit(1)
-})
+  console.error("Failed to start server:", error);
+  process.exit(1);
+});

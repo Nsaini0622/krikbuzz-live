@@ -76,6 +76,9 @@ model Match {
   summaries    InningsSummary[]
 
   createdAt DateTime @default(now())
+
+  lastResult String?
+
   updatedAt DateTime @updatedAt
 }
 
@@ -99,20 +102,22 @@ model Player {
 }
 
 model Innings {
-  id      String @id @default(uuid())
-  matchId String
-  cycle   Int
-  number  Int
-
+  id          String  @id @default(uuid())
+  matchId     String
+  cycle       Int
+  number      Int
   battingTeam String
   bowlingTeam String
+  runs        Int     @default(0)
+  wickets     Int     @default(0)
+  legalBalls  Int     @default(0)
+  target      Int?
+  completed   Boolean @default(false)
 
-  runs       Int @default(0)
-  wickets    Int @default(0)
-  legalBalls Int @default(0)
-
-  target    Int?
-  completed Boolean @default(false)
+  strikerIndex    Int     @default(0)
+  nonStrikerIndex Int     @default(1)
+  nextBatterIndex Int     @default(2)
+  freeHit         Boolean @default(false)
 
   startedAt DateTime  @default(now())
   endedAt   DateTime?
@@ -152,6 +157,9 @@ model Ball {
 
   commentary       String?
   commentarySource String?
+
+  freeHitBefore Boolean @default(false)
+  freeHitAfter  Boolean @default(false)
 
   createdAt DateTime @default(now())
 

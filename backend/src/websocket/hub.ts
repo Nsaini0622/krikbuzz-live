@@ -11,27 +11,25 @@ const rooms = new Map<string, Set<MatchSocket>>()
 
 export function broadcastToMatch(
   matchId: string,
-  event: Record<string, unknown>
-): void {
-  const clients = rooms.get(matchId)
+  payload: unknown
+) {
+  const clients = rooms.get(matchId);
+  
+  if (!clients) return;
 
-  if (!clients) return
-
-  const message = JSON.stringify(event)
+  const message = JSON.stringify(payload);
 
   for (const client of clients) {
     if (client.readyState !== WebSocket.OPEN) {
-      continue
+      continue;
     }
 
-    // Disconnect slow clients instead of
-    // allowing an unlimited outgoing buffer.
     if (client.bufferedAmount > 1024 * 1024) {
-      client.terminate()
-      continue
+      client.terminate();
+      continue;
     }
 
-    client.send(message)
+    client.send(message);
   }
 }
 

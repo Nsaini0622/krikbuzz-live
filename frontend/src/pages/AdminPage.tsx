@@ -1,96 +1,90 @@
-
-import { useState } from 'react'
+import { useState } from "react";
 
 import {
-  ShieldCheck,
   Play,
   LoaderCircle,
-} from 'lucide-react'
+} from "lucide-react";
 
-import Navbar from '../components/layout/Navbar'
+import toast from "react-hot-toast";
+
+import Navbar from "../components/layout/Navbar";
 
 import {
   protectedApi,
-} from '../services/protected-api'
+} from "../services/protected-api";
 
 import {
   getErrorMessage,
-} from '../utils/error'
+} from "../utils/error";
 
 export default function AdminPage() {
-  const [loading, setLoading] = useState(false)
+  const [loading, setLoading] =
+    useState(false);
 
-  const [message, setMessage] =
-    useState<string | null>(null)
+  const [lastSeq, setLastSeq] =
+    useState<number | null>(null);
 
-  const [failed, setFailed] = useState(false)
-
-  async function simulate() {
-    setLoading(true)
-    setMessage(null)
-    setFailed(false)
+  async function handleSimulate() {
+    setLoading(true);
 
     try {
-      await protectedApi.post(
-        '/matches/demo/simulate'
-      )
+      const { data } = await protectedApi.post(
+        "/matches/demo/simulate"
+      );
 
-      setMessage('Simulator request completed')
+      setLastSeq(data.ball.seq);
+
+      toast.success(
+        `Delivery #${data.ball.seq} generated`
+      );
     } catch (error) {
-      setFailed(true)
-      setMessage(getErrorMessage(error))
+      toast.error(getErrorMessage(error));
     } finally {
-      setLoading(false)
+      setLoading(false);
     }
   }
 
   return (
-    <div className="min-h-screen">
+    <div className="min-h-screen bg-[#090e14]
+      text-slate-100"
+    >
       <Navbar />
 
-      <main className="mx-auto max-w-5xl
-        px-5 py-10">
+      <main className="mx-auto max-w-3xl
+        px-4 py-8"
+      >
+        <h1 className="text-3xl font-bold">
+          Admin Dashboard
+        </h1>
 
-        <div className="mb-8 flex
-          items-center gap-3">
+        <p className="mt-2 text-slate-400">
+          Manage the live demo simulator.
+        </p>
 
-          <ShieldCheck
-            size={32}
-            className="text-emerald-400"
-          />
-
-          <div>
-            <h1 className="text-3xl font-bold">
-              Admin dashboard
-            </h1>
-
-            <p className="mt-1 text-sm
-              text-slate-400">
-              Manage the Krikbuzz Live demo match.
-            </p>
-          </div>
-        </div>
-
-        <section className="rounded-2xl border
-          border-white/10 bg-[#101820] p-6">
-
-          <h2 className="text-xl font-semibold">
-            Demo match simulator
+        <section className="mt-6 rounded-2xl
+          border border-slate-800
+          bg-slate-900 p-6"
+        >
+          <h2 className="text-lg font-semibold">
+            Demo Match Simulator
           </h2>
 
-          <p className="mb-6 mt-2 text-sm
-            text-slate-400">
-            Admin access is enabled. The actual
-            simulator will be connected in Phase 3.
+          <p className="mt-2 text-sm
+            text-slate-400"
+          >
+            The automatic simulator generates a
+            delivery approximately every 2.5 seconds.
+            You can also manually trigger a delivery.
           </p>
 
           <button
-            onClick={() => void simulate()}
             disabled={loading}
-            className="flex items-center gap-2
-              rounded-xl bg-emerald-500
-              px-5 py-3 font-semibold text-black
-              disabled:opacity-60"
+            onClick={handleSimulate}
+            className="mt-5 flex items-center
+            gap-2 rounded-xl bg-emerald-600
+            px-5 py-3 font-semibold
+            hover:bg-emerald-500
+            disabled:opacity-50"
           >
             {loading ? (
               <LoaderCircle
@@ -101,24 +95,21 @@ export default function AdminPage() {
               <Play size={18} />
             )}
 
-            Test simulator access
+            {loading
+              ? "Generating..."
+              : "Generate Next Ball"}
           </button>
 
-          {message && (
-            <div
-              role={failed ? 'alert' : 'status'}
-              className={`mt-5 rounded-lg p-4
-                text-sm ${
-                  failed
-                    ? 'bg-amber-500/10 text-amber-300'
-                    : 'bg-emerald-500/10 text-emerald-300'
-                }`}
+          {lastSeq !== null && (
+            <p className="mt-4 text-sm
+              text-emerald-400"
             >
-              {message}
-            </div>
+              Last manually generated delivery:
+              {" #"}{lastSeq}
+            </p>
           )}
         </section>
       </main>
     </div>
-  )
+  );
 }

@@ -7,8 +7,13 @@ import {
   afterAll,
 } from 'vitest'
 
+
 import request from 'supertest'
 import { Role } from '@prisma/client'
+
+import {
+  seedDemoMatch,
+} from "../src/services/match.service";
 
 import app from '../src/app'
 import { prisma } from '../src/config/database'
@@ -63,6 +68,7 @@ describe('Authentication API', () => {
         teamB: 'Australia',
       },
     })
+    await seedDemoMatch();
 
     const admin = await prisma.user.create({
       data: {
@@ -237,18 +243,19 @@ describe('Authentication API', () => {
     expect(response.body.user.role).toBe('admin')
   })
 
-  it('allows admins through simulator authorization', async () => {
-    const response = await request(app)
-      .post('/api/matches/demo/simulate')
-      .set(
-        'Authorization',
-        `Bearer ${adminToken}`
-      )
+it("allows admin to simulate a delivery", async () => {
+  const response = await request(app)
+    .post("/api/matches/demo/simulate")
+    .set(
+      "Authorization",
+      `Bearer ${adminToken}`
+    );
 
-    // Temporary until Phase 3.
-    expect(response.status).toBe(501)
-    expect(response.body.authorized).toBe(true)
-  })
+  expect(response.status).toBe(200);
+  expect(response.body.authorized).toBe(true);
+  expect(response.body.ball.type).toBe("ball");
+  expect(response.body.ball.seq).toBeGreaterThan(0);
+});
 
   it('rejects tokens for deleted users', async () => {
     const token = generateToken(

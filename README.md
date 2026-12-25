@@ -122,3 +122,23 @@ All cricket match data in this application
 is simulated for demonstration purposes.
 
 This project is not affiliated with Cricbuzz.
+
+
+## Phase 3 — Cricket Simulator
+
+Implemented:
+
+- Persistent T20 cricket scoring engine
+- India and Australia playing XI
+- Automatic delivery generation
+- Legal and illegal deliveries
+- Wickets and free hits
+- Strike and bowling rotation
+- Innings transitions and target calculation
+- Continuous demo match cycles
+- Atomic PostgreSQL transactions
+- Persistent ball sequence numbers
+- Admin-only manual simulation
+- Live React scoreboard
+- Ball-by-ball commentary feed
+- Unit and integration test coverage
