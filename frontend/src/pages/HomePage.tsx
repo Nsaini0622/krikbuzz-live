@@ -5,6 +5,9 @@ import {
 
 import Navbar from "../components/layout/Navbar";
 
+import ConnectionStatus from
+  "../components/ui/ConnectionStatus";
+
 import LiveScoreboard from
   "../components/scoreboard/LiveScoreboard";
 
@@ -23,7 +26,12 @@ import {
 } from "../hooks/useLiveMatch";
 
 export default function HomePage() {
-  const { connected } = useLiveMatch();
+  const { connected, status } =
+  useLiveMatch("demo");
+
+const lastSeq = useMatchStore(
+  (state) => state.lastReceivedSeq
+);
 
   const match = useMatchStore(
     (state) => state.match
@@ -122,6 +130,13 @@ export default function HomePage() {
           <div className="grid gap-5
             lg:grid-cols-[1fr_1fr]"
           >
+
+            <ConnectionStatus
+  status={status}
+  lastSeq={lastSeq}
+            />
+            
+            
             <div className="space-y-5">
               <LiveScoreboard
                 match={match}

@@ -1,6 +1,5 @@
 import {
   useEffect,
-  useState,
 } from "react";
 
 import {
@@ -8,119 +7,471 @@ import {
 } from "../stores/match.store";
 
 import type {
-  BallEvent,
+  WebSocketMessage,
 } from "../types/match";
 
-export function useLiveMatch() {
-  const [connected, setConnected] =
-    useState(false);
+const BASE_DELAY = 1000;
+const MAX_DELAY = 30000;
+
+const CONNECTION_TIMEOUT = 10000;
+const MESSAGE_TIMEOUT = 45000;
+
+function createWebSocketUrl(
+  matchId: string,
+  since: number
+): string {
+  const base =
+    import.meta.env.VITE_WS_URL ||
+    "/ws";
+
+  const url = new URL(
+    base,
+    window.location.origin
+  );
+
+  if (url.protocol === "http:") {
+    url.protocol = "ws:";
+  }
+
+  if (url.protocol === "https:") {
+    url.protocol = "wss:";
+  }
+
+  url.searchParams.set(
+    "matchId",
+    matchId
+  );
+
+  url.searchParams.set(
+    "since",
+    String(since)
+  );
+
+  return url.toString();
+}
+
+export function useLiveMatch(
+  matchId = "demo"
+) {
+  const status = useMatchStore(
+    (state) => state.connectionStatus
+  );
 
   useEffect(() => {
     let socket: WebSocket | null = null;
 
     let retryTimer:
-      ReturnType<typeof setTimeout> | null =
-        null;
+      | ReturnType<typeof setTimeout>
+      | null = null;
+
+    let connectionTimer:
+      | ReturnType<typeof setTimeout>
+      | null = null;
+
+    let watchdog:
+      | ReturnType<typeof setInterval>
+      | null = null;
 
     let stopped = false;
-    let delay = 1000;
+    let bootstrapping = false;
+    let attempts = 0;
 
-    function connect() {
-      if (stopped) return;
+    let lastMessageAt = Date.now();
 
-      const base =
-        import.meta.env.VITE_WS_URL || "/ws";
+    const store = () =>
+      useMatchStore.getState();
 
-      const url = new URL(
-        base,
-        window.location.origin
+    function clearConnectionTimer() {
+      if (connectionTimer) {
+        clearTimeout(connectionTimer);
+        connectionTimer = null;
+      }
+    }
+
+    function clearRetryTimer() {
+      if (retryTimer) {
+        clearTimeout(retryTimer);
+        retryTimer = null;
+      }
+    }
+
+    function scheduleReconnect() {
+      if (stopped || retryTimer) {
+        return;
+      }
+
+      if (!navigator.onLine) {
+        store().setConnectionStatus(
+          "offline"
+        );
+
+        return;
+      }
+
+      store().setConnectionStatus(
+        "reconnecting"
       );
 
-      if (url.protocol === "http:") {
-        url.protocol = "ws:";
+      const exponentialDelay =
+        Math.min(
+          MAX_DELAY,
+          BASE_DELAY *
+            2 ** Math.min(attempts, 10)
+        );
+
+      const jitter =
+        Math.random() *
+        exponentialDelay *
+        0.25;
+
+      const delay = Math.min(
+        MAX_DELAY,
+        exponentialDelay + jitter
+      );
+
+      attempts += 1;
+
+      retryTimer = setTimeout(() => {
+        retryTimer = null;
+        void connect();
+      }, delay);
+    }
+
+    async function connect() {
+      if (
+        stopped ||
+        bootstrapping ||
+        !navigator.onLine
+      ) {
+        return;
       }
 
-      if (url.protocol === "https:") {
-        url.protocol = "wss:";
-      }
-
-      url.searchParams.set("matchId", "demo");
-
-      url.searchParams.set(
-        "since",
-        String(
-          useMatchStore.getState().match?.lastSeq ?? 0
+      if (
+        socket &&
+        (
+          socket.readyState ===
+            WebSocket.OPEN ||
+          socket.readyState ===
+            WebSocket.CONNECTING
         )
-      );
+      ) {
+        return;
+      }
 
-      socket = new WebSocket(url.toString());
-
-      socket.onopen = () => {
-        if (stopped) return;
-
-        setConnected(true);
-        delay = 1000;
-
-        // Refresh snapshot on connection/reconnection.
-        void useMatchStore.getState().loadMatch();
-      };
-
-      socket.onmessage = (event) => {
-        if (stopped) return;
+      if (!store().initialized) {
+        bootstrapping = true;
 
         try {
-          const data = JSON.parse(event.data);
-
-          if (
-            data.type === "ball" &&
-            Number.isSafeInteger(data.seq)
-          ) {
-            useMatchStore
-              .getState()
-              .receiveBall(data as BallEvent);
-          }
-        } catch {
-          console.warn(
-            "Invalid WebSocket message"
+          await store().loadMatch(
+            matchId
           );
+        } catch {
+          scheduleReconnect();
+          return;
+        } finally {
+          bootstrapping = false;
+        }
+      }
+
+      if (
+        stopped ||
+        !navigator.onLine
+      ) {
+        return;
+      }
+
+      store().setConnectionStatus(
+        attempts === 0
+          ? "connecting"
+          : "reconnecting"
+      );
+
+      const since =
+        store().lastReceivedSeq;
+
+      const url = createWebSocketUrl(
+        matchId,
+        since
+      );
+
+      let ws: WebSocket;
+
+      try {
+        ws = new WebSocket(url);
+      } catch {
+        scheduleReconnect();
+        return;
+      }
+
+      socket = ws;
+
+      connectionTimer = setTimeout(
+        () => {
+          if (
+            ws.readyState ===
+            WebSocket.CONNECTING
+          ) {
+            ws.close();
+          }
+        },
+        CONNECTION_TIMEOUT
+      );
+
+      ws.onopen = () => {
+        if (
+          stopped ||
+          socket !== ws
+        ) {
+          ws.close();
+          return;
+        }
+
+        clearConnectionTimer();
+
+        lastMessageAt = Date.now();
+
+        store().setConnectionStatus(
+          "replaying"
+        );
+      };
+
+      ws.onmessage = (event) => {
+        if (
+          stopped ||
+          socket !== ws
+        ) {
+          return;
+        }
+
+        lastMessageAt = Date.now();
+
+        let message: WebSocketMessage;
+
+        try {
+          message = JSON.parse(
+            event.data
+          );
+        } catch {
+          ws.close(
+            4001,
+            "Invalid message"
+          );
+
+          return;
+        }
+
+        switch (message.type) {
+          case "connected":
+          case "replay_start":
+            store().setConnectionStatus(
+              "replaying"
+            );
+
+            break;
+
+          case "ball": {
+            if (
+              message.matchId !==
+              matchId
+            ) {
+              ws.close(
+                4001,
+                "Wrong match"
+              );
+
+              return;
+            }
+
+            const accepted =
+              store().receiveBall(
+                message
+              );
+
+            if (!accepted) {
+              console.warn(
+                "[WS] Sequence gap",
+                {
+                  expected:
+                    store()
+                      .lastReceivedSeq +
+                    1,
+
+                  received:
+                    message.seq,
+                }
+              );
+
+              ws.close(
+                4001,
+                "Sequence gap"
+              );
+            }
+
+            break;
+          }
+
+          case "replay_complete":
+            if (
+              message.lastSeq !==
+              store().lastReceivedSeq
+            ) {
+              ws.close(
+                4001,
+                "Replay mismatch"
+              );
+
+              return;
+            }
+
+            attempts = 0;
+
+            store().setConnectionStatus(
+              "live"
+            );
+
+            // Refresh full scoreboard after
+            // replay, including innings target.
+            void store()
+              .refreshSnapshot(matchId)
+              .catch(console.error);
+
+            break;
+
+          case "resync_required":
+            if (message.reset) {
+              store().reset();
+            }
+
+            ws.close(
+              4001,
+              "Resync required"
+            );
+
+            break;
+
+          case "error":
+            console.error(
+              "[WS]",
+              message.message
+            );
+
+            ws.close(
+              4001,
+              "Server error"
+            );
+
+            break;
         }
       };
 
-      socket.onclose = () => {
-        if (stopped) return;
-
-        setConnected(false);
-
-        retryTimer = setTimeout(
-          connect,
-          delay
-        );
-
-        delay = Math.min(
-          delay * 2,
-          10000
-        );
+      ws.onerror = () => {
+        if (
+          ws.readyState !==
+          WebSocket.CLOSED
+        ) {
+          ws.close();
+        }
       };
 
-      socket.onerror = () => {
-        socket?.close();
+      ws.onclose = () => {
+        if (socket !== ws) {
+          return;
+        }
+
+        socket = null;
+
+        clearConnectionTimer();
+
+        if (!stopped) {
+          scheduleReconnect();
+        }
       };
     }
 
-    void useMatchStore.getState().loadMatch();
+    function handleOnline() {
+      clearRetryTimer();
 
-    connect();
+      attempts = 0;
+
+      void connect();
+    }
+
+    function handleOffline() {
+      clearRetryTimer();
+
+      store().setConnectionStatus(
+        "offline"
+      );
+
+      socket?.close();
+    }
+
+    window.addEventListener(
+      "online",
+      handleOnline
+    );
+
+    window.addEventListener(
+      "offline",
+      handleOffline
+    );
+
+    watchdog = setInterval(() => {
+      if (
+        socket?.readyState ===
+          WebSocket.OPEN &&
+        Date.now() - lastMessageAt >
+          MESSAGE_TIMEOUT
+      ) {
+        console.warn(
+          "[WS] Connection inactive"
+        );
+
+        socket.close(
+          4000,
+          "Message timeout"
+        );
+      }
+    }, 5000);
+
+    if (navigator.onLine) {
+      void connect();
+    } else {
+      store().setConnectionStatus(
+        "offline"
+      );
+    }
 
     return () => {
       stopped = true;
 
-      if (retryTimer) {
-        clearTimeout(retryTimer);
+      clearRetryTimer();
+      clearConnectionTimer();
+
+      if (watchdog) {
+        clearInterval(watchdog);
       }
 
-      socket?.close();
-    };
-  }, []);
+      window.removeEventListener(
+        "online",
+        handleOnline
+      );
 
-  return { connected };
+      window.removeEventListener(
+        "offline",
+        handleOffline
+      );
+
+      if (socket) {
+        socket.onclose = null;
+        socket.close();
+        socket = null;
+      }
+    };
+  }, [matchId]);
+
+  return {
+    connected: status === "live",
+    status,
+  };
 }

@@ -1,131 +1,456 @@
+import type { Server } from "http";
 
-import type { Server } from 'http'
-import { WebSocket, WebSocketServer } from 'ws'
+import {
+  WebSocket,
+  WebSocketServer,
+} from "ws";
 
-interface MatchSocket extends WebSocket {
-  matchId: string
-  isAlive: boolean
+import {
+  getLatestSequence,
+  getReplayBatch,
+} from "../services/replay.service";
+
+interface BallMessage {
+  type: "ball";
+  seq: number;
+  matchId: string;
+  [key: string]: unknown;
 }
 
-const rooms = new Map<string, Set<MatchSocket>>()
+interface MatchSocket extends WebSocket {
+  matchId: string;
+  isAlive: boolean;
+  replaying: boolean;
+  lastSentSeq: number;
+  pending: Map<number, BallMessage>;
+}
+
+const rooms = new Map<
+  string,
+  Set<MatchSocket>
+>();
+
+const MAX_BUFFER_BYTES = 1024 * 1024;
+const MAX_PENDING_BALLS = 5000;
+const HEARTBEAT_INTERVAL = 30000;
+
+function isBallMessage(
+  payload: unknown
+): payload is BallMessage {
+  if (
+    typeof payload !== "object" ||
+    payload === null
+  ) {
+    return false;
+  }
+
+  const message = payload as Record<
+    string,
+    unknown
+  >;
+
+  return (
+    message.type === "ball" &&
+    typeof message.matchId === "string" &&
+    typeof message.seq === "number" &&
+    Number.isSafeInteger(message.seq) &&
+    message.seq > 0
+  );
+}
+
+function sendMessage(
+  client: MatchSocket,
+  payload: unknown
+): boolean {
+  if (
+    client.readyState !== WebSocket.OPEN
+  ) {
+    return false;
+  }
+
+  const message = JSON.stringify(payload);
+
+  const bytes = Buffer.byteLength(message);
+
+  if (
+    client.bufferedAmount + bytes >
+    MAX_BUFFER_BYTES
+  ) {
+    client.terminate();
+    return false;
+  }
+
+  try {
+    client.send(message);
+    return true;
+  } catch {
+    client.terminate();
+    return false;
+  }
+}
+
+function sendBall(
+  client: MatchSocket,
+  ball: BallMessage
+): boolean {
+  // Prevent duplicate delivery
+  if (ball.seq <= client.lastSentSeq) {
+    return true;
+  }
+
+  // Prevent out-of-order delivery
+  if (
+    ball.seq !== client.lastSentSeq + 1
+  ) {
+    sendMessage(client, {
+      type: "resync_required",
+      expected: client.lastSentSeq + 1,
+      received: ball.seq,
+    });
+
+    client.close(
+      1013,
+      "Sequence gap detected"
+    );
+
+    return false;
+  }
+
+  const sent = sendMessage(client, ball);
+
+  if (sent) {
+    client.lastSentSeq = ball.seq;
+  }
+
+  return sent;
+}
+
+function addToRoom(client: MatchSocket) {
+  if (!rooms.has(client.matchId)) {
+    rooms.set(
+      client.matchId,
+      new Set()
+    );
+  }
+
+  rooms.get(client.matchId)?.add(client);
+}
+
+function removeFromRoom(
+  client: MatchSocket
+) {
+  const room = rooms.get(client.matchId);
+
+  room?.delete(client);
+
+  if (room?.size === 0) {
+    rooms.delete(client.matchId);
+  }
+
+  client.pending.clear();
+}
 
 export function broadcastToMatch(
   matchId: string,
   payload: unknown
 ) {
   const clients = rooms.get(matchId);
-  
+
   if (!clients) return;
 
-  const message = JSON.stringify(payload);
-
   for (const client of clients) {
-    if (client.readyState !== WebSocket.OPEN) {
+    if (
+      client.readyState !== WebSocket.OPEN
+    ) {
       continue;
     }
 
-    if (client.bufferedAmount > 1024 * 1024) {
-      client.terminate();
+    if (!isBallMessage(payload)) {
+      sendMessage(client, payload);
       continue;
     }
 
-    client.send(message);
+    if (payload.matchId !== matchId) {
+      continue;
+    }
+
+    if (
+      payload.seq <= client.lastSentSeq
+    ) {
+      continue;
+    }
+
+    // Buffer live balls during replay
+    if (client.replaying) {
+      client.pending.set(
+        payload.seq,
+        payload
+      );
+
+      if (
+        client.pending.size >
+        MAX_PENDING_BALLS
+      ) {
+        client.terminate();
+      }
+
+      continue;
+    }
+
+    sendBall(client, payload);
   }
 }
 
-export function initializeWebSocket(server: Server) {
-  const wss = new WebSocketServer({
-    server,
-    path: '/ws',
-    maxPayload: 16 * 1024,
-  })
+async function replayMissedBalls(
+  client: MatchSocket
+) {
+  // Client is already subscribed to the room.
+  // Live deliveries are being buffered.
 
-  wss.on('connection', (socket, request) => {
-    const client = socket as MatchSocket
+  const latest = await getLatestSequence(
+    client.matchId
+  );
 
-    const url = new URL(
-      request.url ?? '/ws',
-      'http://localhost'
-    )
+  if (
+    client.readyState !== WebSocket.OPEN
+  ) {
+    return;
+  }
 
-    const matchId = url.searchParams.get('matchId')
-    const since = Number(
-      url.searchParams.get('since') ?? '0'
-    )
+  if (latest === null) {
+    client.close(1008, "Match not found");
+    return;
+  }
 
+  if (client.lastSentSeq > latest) {
+    sendMessage(client, {
+      type: "resync_required",
+      reason: "Cursor ahead of database",
+      reset: true,
+      latest,
+    });
+
+    client.close(
+      1008,
+      "Invalid sequence cursor"
+    );
+
+    return;
+  }
+
+  if (
+    !sendMessage(client, {
+      type: "replay_start",
+      matchId: client.matchId,
+      since: client.lastSentSeq,
+      until: latest,
+    })
+  ) {
+    return;
+  }
+
+  // Replay persistent database records
+  while (client.lastSentSeq < latest) {
     if (
-      matchId !== 'demo' ||
-      !Number.isSafeInteger(since) ||
-      since < 0
+      client.readyState !== WebSocket.OPEN
     ) {
-      client.close(1008, 'Invalid match or sequence')
-      return
+      return;
     }
 
-    client.matchId = matchId
-    client.isAlive = true
+    const balls = await getReplayBatch(
+      client.matchId,
+      client.lastSentSeq,
+      latest
+    );
 
-    if (!rooms.has(matchId)) {
-      rooms.set(matchId, new Set())
+    if (balls.length === 0) {
+      throw new Error(
+        "Persistent sequence gap detected"
+      );
     }
 
-    rooms.get(matchId)?.add(client)
-
-    client.send(
-      JSON.stringify({
-        type: 'connected',
-        matchId,
-        since,
-        message: 'Connected to Krikbuzz Live',
-      })
-    )
-
-    console.log(
-      `WebSocket connected: ${matchId}`
-    )
-
-    client.on('pong', () => {
-      client.isAlive = true
-    })
-
-    client.on('error', (error) => {
-      console.error('WebSocket error:', error.message)
-    })
-
-    client.on('close', () => {
-      const room = rooms.get(matchId)
-
-      room?.delete(client)
-
-      if (room?.size === 0) {
-        rooms.delete(matchId)
+    for (const ball of balls) {
+      if (!isBallMessage(ball)) {
+        throw new Error(
+          "Invalid replay ball"
+        );
       }
 
-      console.log(
-        `WebSocket disconnected: ${matchId}`
-      )
+      if (!sendBall(client, ball)) {
+        return;
+      }
+    }
+  }
+
+  // Important: no await between draining
+  // pending messages and switching to live.
+  const pendingBalls = Array.from(
+    client.pending.values()
+  ).sort((a, b) => a.seq - b.seq);
+
+  for (const ball of pendingBalls) {
+    if (!sendBall(client, ball)) {
+      return;
+    }
+  }
+
+  client.pending.clear();
+
+  if (
+    !sendMessage(client, {
+      type: "replay_complete",
+      matchId: client.matchId,
+      lastSeq: client.lastSentSeq,
     })
-  })
+  ) {
+    return;
+  }
+
+  client.replaying = false;
+
+  console.log(
+    `[WS] Replay complete: ${client.matchId}, seq=${client.lastSentSeq}`
+  );
+}
+
+export function initializeWebSocket(
+  server: Server
+) {
+  const wss = new WebSocketServer({
+    server,
+    path: "/ws",
+    maxPayload: 16 * 1024,
+    perMessageDeflate: false,
+  });
+
+  wss.on(
+    "connection",
+    (socket, request) => {
+      const client =
+        socket as MatchSocket;
+
+      const url = new URL(
+        request.url ?? "/ws",
+        "http://localhost"
+      );
+
+      const matchId =
+        url.searchParams.get("matchId");
+
+      const rawSince =
+        url.searchParams.get("since") ??
+        "0";
+
+      const since = Number(rawSince);
+
+      if (
+        matchId !== "demo" ||
+        !/^\d+$/.test(rawSince) ||
+        !Number.isSafeInteger(since) ||
+        since < 0
+      ) {
+        client.close(
+          1008,
+          "Invalid match or sequence"
+        );
+
+        return;
+      }
+
+      client.matchId = matchId;
+      client.isAlive = true;
+      client.replaying = true;
+      client.lastSentSeq = since;
+      client.pending = new Map();
+
+      client.on("pong", () => {
+        client.isAlive = true;
+      });
+
+      client.on("error", (error) => {
+        console.error(
+          "[WS] Error:",
+          error.message
+        );
+      });
+
+      client.on("close", () => {
+        removeFromRoom(client);
+      });
+
+      // Subscribe BEFORE database query
+      addToRoom(client);
+
+      if (
+        !sendMessage(client, {
+          type: "connected",
+          matchId,
+          since,
+          message:
+            "Connected to Krikbuzz Live",
+        })
+      ) {
+        return;
+      }
+
+      void replayMissedBalls(
+        client
+      ).catch((error) => {
+        console.error(
+          "[WS] Replay failed:",
+          error
+        );
+
+        sendMessage(client, {
+          type: "error",
+          message:
+            "Unable to replay deliveries",
+        });
+
+        client.close(
+          1011,
+          "Replay failed"
+        );
+      });
+    }
+  );
 
   const heartbeat = setInterval(() => {
     for (const socket of wss.clients) {
-      const client = socket as MatchSocket
+      const client =
+        socket as MatchSocket;
 
-      if (!client.isAlive) {
-        client.terminate()
-        continue
+      if (
+        client.readyState !==
+        WebSocket.OPEN
+      ) {
+        continue;
       }
 
-      client.isAlive = false
-      client.ping()
+      if (!client.isAlive) {
+        client.terminate();
+        continue;
+      }
+
+      client.isAlive = false;
+
+      try {
+        client.ping();
+      } catch {
+        client.terminate();
+      }
     }
-  }, 30000)
+  }, HEARTBEAT_INTERVAL);
 
-  wss.on('close', () => {
-    clearInterval(heartbeat)
-  })
+  heartbeat.unref();
 
-  console.log('WebSocket hub initialized')
+  wss.on("close", () => {
+    clearInterval(heartbeat);
+  });
 
-  return wss
+  console.log(
+    "WebSocket hub initialized"
+  );
+
+  return wss;
 }

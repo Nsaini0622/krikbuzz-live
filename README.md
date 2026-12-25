@@ -142,3 +142,18 @@ Implemented:
 - Live React scoreboard
 - Ball-by-ball commentary feed
 - Unit and integration test coverage
+
+
+### Phase 4 — Real-Time WebSockets
+
+- Persistent missed-ball replay
+- Ordered replay before live delivery
+- Sequence gap detection
+- Duplicate prevention
+- Heartbeat monitoring
+- Exponential reconnect backoff
+- Slow-client backpressure protection
+- Live connection status UI
+- 50-client integration benchmark
+- Broadcast latency measurement
+- Automated sequence validation tests

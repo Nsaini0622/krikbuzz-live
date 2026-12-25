@@ -158,6 +158,8 @@ export async function getMatchSnapshot(
       match.legalBalls
     ),
 
+    inningsCompleted: current?.completed ?? false,
+
     freeHit: current?.freeHit ?? false,
   };
 }

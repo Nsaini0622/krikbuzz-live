@@ -8,32 +8,34 @@ import type {
 export async function fetchMatch(
   matchId = "demo"
 ): Promise<MatchSnapshot> {
-  const { data } = await api.get<{
+  const response = await api.get<{
     match: MatchSnapshot;
   }>(`/matches/${matchId}`);
 
-  return data.match;
+  return response.data.match;
 }
 
 export async function fetchRecentBalls(
   matchId = "demo"
 ): Promise<BallEvent[]> {
-  const { data } = await api.get<{
+  const response = await api.get<{
     balls: BallEvent[];
   }>(`/matches/${matchId}/recent-balls`);
 
-  return data.balls;
+  return response.data.balls;
 }
 
 export async function fetchBallsSince(
   matchId: string,
   since: number
 ): Promise<BallEvent[]> {
-  const { data } = await api.get<{
+  const response = await api.get<{
     balls: BallEvent[];
   }>(`/matches/${matchId}/balls`, {
-    params: { since },
+    params: {
+      since,
+    },
   });
 
-  return data.balls;
+  return response.data.balls;
 }
