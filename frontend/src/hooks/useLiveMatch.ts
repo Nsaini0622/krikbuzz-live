@@ -1,3 +1,4 @@
+
 import {
   useEffect,
 } from "react";
@@ -304,6 +305,22 @@ export function useLiveMatch(
               ws.close(
                 4001,
                 "Sequence gap"
+              );
+            }
+
+            break;
+          }
+
+          // Phase 6 - Real-time leaderboard update
+          case "leaderboard_updated": {
+            if (message.matchId === matchId) {
+              window.dispatchEvent(
+                new CustomEvent(
+                  "krikbuzz:leaderboard-updated",
+                  {
+                    detail: message,
+                  }
+                )
               );
             }
 

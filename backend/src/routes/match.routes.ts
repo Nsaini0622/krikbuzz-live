@@ -2,6 +2,14 @@ import { Router } from "express";
 import { Role } from "@prisma/client";
 import { scorecardController } from "../controllers/scorecard.controller";
 
+
+import {
+  createPrediction,
+  predictionWindow,
+  predictionHistory,
+  leaderboardController,
+} from "../controllers/prediction.controller";
+
 import {
   authenticate,
 } from "../middleware/auth.middleware";
@@ -36,5 +44,28 @@ router.post(
 );
 
 router.get("/:id/scorecard", scorecardController);
+
+router.get(
+  "/:id/predictions/window",
+  predictionWindow
+);
+
+router.get(
+  "/:id/predictions/me",
+  authenticate,
+  predictionHistory
+);
+
+router.post(
+  "/:id/predictions",
+  authenticate,
+  requireRole(Role.FAN),
+  createPrediction
+);
+
+router.get(
+  "/:id/leaderboard",
+  leaderboardController
+);
 
 export default router;

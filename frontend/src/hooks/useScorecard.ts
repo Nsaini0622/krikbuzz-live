@@ -70,10 +70,12 @@ export function useScorecard(matchId = "demo") {
       }
     }
 
-    setLoading(true);
-    setError(null);
+    const initialRefresh = setTimeout(() => {
+  setLoading(true);
+  setError(null);
 
-    void refresh(true);
+  void refresh(true);
+}, 0);
 
     const timer = window.setInterval(() => {
       const state = useMatchStore.getState();
@@ -84,6 +86,7 @@ export function useScorecard(matchId = "demo") {
     }, 1000);
 
     return () => {
+      clearTimeout(initialRefresh);
       active = false;
       controller.abort();
       window.clearInterval(timer);

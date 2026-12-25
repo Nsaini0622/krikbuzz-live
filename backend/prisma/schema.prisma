@@ -178,22 +178,18 @@ model Ball {
 }
 
 model Prediction {
-  id      String @id @default(uuid())
-  userId  String
-  matchId String
-
-  cycle   Int
-  innings Int
-  over    Int
-
-  bucket PredictionBucket
-  status PredictionStatus @default(PENDING)
-
-  points     Int  @default(0)
-  actualRuns Int?
-
-  createdAt DateTime  @default(now())
-  scoredAt  DateTime?
+  id          String           @id @default(uuid())
+  userId      String
+  matchId     String
+  cycle       Int
+  innings     Int
+  over        Int
+  bucket      PredictionBucket
+  status      PredictionStatus @default(PENDING)
+  points      Int              @default(0)
+  actualRuns  Int?
+  createdAt   DateTime         @default(now())
+  scoredAt    DateTime?
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 

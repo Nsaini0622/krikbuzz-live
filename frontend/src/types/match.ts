@@ -114,4 +114,13 @@ export type WebSocketMessage =
   | {
       type: "error";
       message: string;
-    };
+  }
+  
+  | {
+    type: "leaderboard_updated";
+    matchId: string;
+    lastSeq: number;
+    cycle: number;
+    innings: number;
+    over: number;
+  };

@@ -23,6 +23,12 @@ import {
   getMatchResult,
 } from "../simulator/rules";
 
+import {
+  lockOverPredictions,
+  settleOverPredictions,
+  cancelInningsPredictions,
+} from "../predictions/prediction.settlement";
+
 const ballInclude = {
   batter: true,
   bowler: true,
@@ -345,6 +351,18 @@ export async function generateNextBall(
           // Sequence never resets between innings or cycles.
           const seq = match.lastSeq + 1;
 
+          const predictionIdentity = {
+  matchId,
+  cycle: innings.cycle,
+  innings: innings.number,
+  over: Math.floor(innings.legalBalls / 6) + 1,
+};
+
+await lockOverPredictions(
+  tx,
+  predictionIdentity
+);
+
           const ball = await tx.ball.create({
             data: {
               matchId,
@@ -393,6 +411,26 @@ export async function generateNextBall(
 
             include: ballInclude,
           });
+
+          // Settle predictions when the over is completed.
+if (
+  ball.isLegal &&
+  ball.legalBallsAfter % 6 === 0
+) {
+  await settleOverPredictions(
+    tx,
+    predictionIdentity
+  );
+}
+
+// Cancel unresolved predictions when innings ends.
+if (result.inningsCompleted) {
+  await cancelInningsPredictions(tx, {
+    matchId,
+    cycle: predictionIdentity.cycle,
+    innings: predictionIdentity.innings,
+  });
+}
 
           await tx.innings.update({
             where: {

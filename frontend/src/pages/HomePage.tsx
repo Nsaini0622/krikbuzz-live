@@ -1,4 +1,11 @@
+
 import { useState } from "react";
+
+import PredictionPanel from "../components/predictions/PredictionPanel";
+import PredictionHistory from "../components/predictions/PredictionHistory";
+import Leaderboard from "../components/leaderboard/Leaderboard";
+
+import { usePredictions } from "../hooks/usePredictions";
 
 import MatchNavbar from "../components/layout/MatchNavbar";
 import MatchHeader from "../components/match/MatchHeader";
@@ -17,7 +24,14 @@ import { useScorecard } from "../hooks/useScorecard";
 import { useMatchStore } from "../stores/match.store";
 import { useThemeStore } from "../stores/theme.store";
 
-type View = "live" | "scorecard" | "commentary" | "overs";
+// Phase 6: Added predictions and leaderboard views.
+type View =
+  | "live"
+  | "scorecard"
+  | "commentary"
+  | "overs"
+  | "predictions"
+  | "leaderboard";
 
 const views: {
   id: View;
@@ -27,6 +41,8 @@ const views: {
   { id: "scorecard", label: "Scorecard" },
   { id: "commentary", label: "Commentary" },
   { id: "overs", label: "Overs" },
+  { id: "predictions", label: "My Predictions" },
+  { id: "leaderboard", label: "Leaderboard" },
 ];
 
 export default function HomePage() {
@@ -35,6 +51,9 @@ export default function HomePage() {
   const theme = useThemeStore((state) => state.theme);
 
   const { status } = useLiveMatch("demo");
+
+  // Phase 6: Prediction and leaderboard state.
+  const predictions = usePredictions("demo");
 
   const match = useMatchStore((state) => state.match);
   const balls = useMatchStore((state) => state.balls);
@@ -94,7 +113,10 @@ export default function HomePage() {
 
   return (
     <div className="kb-app" data-theme={theme}>
-      <a className="kb-skip-link" href="#match-centre">
+      <a
+        className="kb-skip-link"
+        href="#match-centre"
+      >
         Skip to match centre
       </a>
 
@@ -137,6 +159,48 @@ export default function HomePage() {
               scorecard={currentScorecard}
             />
 
+            {/* Phase 6: Quick navigation buttons */}
+            <div className="kb-row kb-wrap">
+              <a
+                className="kb-button"
+                href="#prediction-panel"
+              >
+                Predict Next Over
+              </a>
+
+              <button
+                type="button"
+                className="kb-button"
+                onClick={() => {
+                  setView("predictions");
+
+                  document
+                    .getElementById("match-details")
+                    ?.scrollIntoView({
+                      block: "start",
+                    });
+                }}
+              >
+                My Predictions
+              </button>
+
+              <button
+                type="button"
+                className="kb-button"
+                onClick={() => {
+                  setView("leaderboard");
+
+                  document
+                    .getElementById("match-details")
+                    ?.scrollIntoView({
+                      block: "start",
+                    });
+                }}
+              >
+                View Leaderboard
+              </button>
+            </div>
+
             {scorecardError && currentScorecard && (
               <div className="kb-card kb-small">
                 <p className="kb-muted">
@@ -145,6 +209,7 @@ export default function HomePage() {
                 </p>
 
                 <button
+                  type="button"
                   className="kb-button"
                   onClick={retryScorecard}
                 >
@@ -165,6 +230,7 @@ export default function HomePage() {
                 >
                   {views.map((item) => (
                     <button
+                      type="button"
                       key={item.id}
                       className="kb-tab"
                       aria-pressed={view === item.id}
@@ -175,57 +241,129 @@ export default function HomePage() {
                   ))}
                 </div>
 
+                {/* Live commentary */}
                 {view === "live" && (
                   <CommentaryFeed balls={currentBalls} />
                 )}
 
-                {view === "scorecard" && renderScorecard()}
+                {/* Detailed scorecard */}
+                {view === "scorecard" &&
+                  renderScorecard()}
 
+                {/* Complete commentary */}
                 {view === "commentary" && (
                   <CommentaryFeed balls={balls} />
                 )}
 
+                {/* Recent overs */}
                 {view === "overs" && (
                   <RecentOvers
-                    overs={currentInnings?.recentOvers ?? []}
+                    overs={
+                      currentInnings?.recentOvers ?? []
+                    }
+                  />
+                )}
+
+                {/* Phase 6: Prediction history */}
+                {view === "predictions" && (
+                  <PredictionHistory
+                    predictions={predictions.history}
+                  />
+                )}
+
+                {/* Phase 6: Full leaderboard */}
+                {view === "leaderboard" && (
+                  <Leaderboard
+                    data={predictions.leaderboard}
+                    loading={predictions.loading}
                   />
                 )}
               </section>
 
               <aside className="kb-stack">
+                {/* Phase 6: Next-over prediction panel */}
+                <PredictionPanel
+                  key={[
+                    predictions.predictionWindow?.cycle,
+                    predictions.predictionWindow?.innings,
+                    predictions.predictionWindow?.over,
+                  ].join("-")}
+                  predictionWindow={
+                    predictions.predictionWindow
+                  }
+                  history={predictions.history}
+                  submitting={predictions.submitting}
+                  error={predictions.submitError}
+                  connected={
+                    status === "live" &&
+                    !predictions.error
+                  }
+                  onSubmit={predictions.submit}
+                />
+
+                {/* Phase 6: Prediction error state */}
+                {predictions.error && (
+                  <ErrorState
+                    message={predictions.error}
+                    onRetry={predictions.refresh}
+                  />
+                )}
+
+                {/* Phase 6: Sidebar leaderboard */}
+                {view !== "leaderboard" && (
+                  <Leaderboard
+                    data={predictions.leaderboard}
+                    loading={predictions.loading}
+                  />
+                )}
+
+                {/* Existing recent overs */}
                 <div className="kb-card">
                   <RecentOvers
-                    overs={currentInnings?.recentOvers ?? []}
+                    overs={
+                      currentInnings?.recentOvers ?? []
+                    }
                   />
                 </div>
 
+                {/* Existing match information */}
                 <section className="kb-card kb-stack">
                   <h2 className="kb-heading">
                     Match information
                   </h2>
 
                   <div className="kb-row kb-between">
-                    <span className="kb-muted">Format</span>
+                    <span className="kb-muted">
+                      Format
+                    </span>
                     <strong>T20</strong>
                   </div>
 
                   <div className="kb-row kb-between">
-                    <span className="kb-muted">Match ID</span>
+                    <span className="kb-muted">
+                      Match ID
+                    </span>
                     <strong>{match.id}</strong>
                   </div>
 
                   <div className="kb-row kb-between">
-                    <span className="kb-muted">Cycle</span>
+                    <span className="kb-muted">
+                      Cycle
+                    </span>
                     <strong>{match.currentCycle}</strong>
                   </div>
 
                   <div className="kb-row kb-between">
-                    <span className="kb-muted">Sequence</span>
+                    <span className="kb-muted">
+                      Sequence
+                    </span>
                     <strong>{lastSeq}</strong>
                   </div>
 
                   <div className="kb-row kb-between">
-                    <span className="kb-muted">Source</span>
+                    <span className="kb-muted">
+                      Source
+                    </span>
                     <strong>Simulator</strong>
                   </div>
                 </section>

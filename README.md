@@ -171,3 +171,20 @@ Implemented:
 - Loading and error states
 - Accessibility support
 - Scorecard API and automated tests
+
+
+## Phase 6 - Predictions and Leaderboard
+
+- Authenticated next-over predictions
+- Three prediction buckets
+- Prediction window validation
+- First-delivery locking
+- Database-level duplicate prevention
+- Transactional automatic settlement
+- Exact and adjacent bucket scoring
+- Incomplete-over cancellation
+- Persistent prediction history
+- Live leaderboard
+- WebSocket leaderboard notifications
+- Responsive prediction interface
+- Automated unit and integration tests
