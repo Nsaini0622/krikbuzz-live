@@ -1,5 +1,6 @@
 
 import { useState } from "react";
+import ChatPanel from "../components/chat/ChatPanel";
 
 import PredictionPanel from "../components/predictions/PredictionPanel";
 import PredictionHistory from "../components/predictions/PredictionHistory";
@@ -158,6 +159,13 @@ export default function HomePage() {
               match={match}
               scorecard={currentScorecard}
             />
+
+            <a
+  href="#fan-chat"
+  className="kb-button"
+>
+  Fan Chat
+</a>
 
             {/* Phase 6: Quick navigation buttons */}
             <div className="kb-row kb-wrap">
@@ -367,6 +375,7 @@ export default function HomePage() {
                     <strong>Simulator</strong>
                   </div>
                 </section>
+                <ChatPanel key="demo" matchId="demo" />
               </aside>
             </div>
           </>

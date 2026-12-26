@@ -1,3 +1,7 @@
+import type {
+  ChatMessageEvent,
+} from "./chat";
+
 export interface MatchSnapshot {
   id: string;
   name: string;
@@ -123,4 +127,5 @@ export type WebSocketMessage =
     cycle: number;
     innings: number;
     over: number;
-  };
+  }
+  | ChatMessageEvent;

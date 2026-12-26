@@ -188,3 +188,14 @@ Implemented:
 - WebSocket leaderboard notifications
 - Responsive prediction interface
 - Automated unit and integration tests
+
+
+### Real-Time Fan Chat
+
+- Authenticated fan messaging
+- Persistent PostgreSQL chat history
+- Native WebSocket message broadcasting
+- AI-powered content moderation
+- Sliding-window rate limiting
+- Reconnect recovery and message deduplication
+- Responsive and accessible chat interface

@@ -365,6 +365,25 @@ export function useLiveMatch(
             );
 
             break;
+          
+          case "chat_message": {
+  if (
+    message.matchId === matchId &&
+    message.message &&
+    message.message.matchId === matchId
+  ) {
+    window.dispatchEvent(
+      new CustomEvent(
+        "krikbuzz:chat-message",
+        {
+          detail: message.message,
+        }
+      )
+    );
+  }
+
+  break;
+}
 
           case "error":
             console.error(

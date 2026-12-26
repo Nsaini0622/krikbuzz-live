@@ -2,6 +2,10 @@ import { Router } from "express";
 import { Role } from "@prisma/client";
 import { scorecardController } from "../controllers/scorecard.controller";
 
+import {
+  postChat,
+  chatHistory,
+} from "../controllers/chat.controller";
 
 import {
   createPrediction,
@@ -66,6 +70,19 @@ router.post(
 router.get(
   "/:id/leaderboard",
   leaderboardController
+);
+
+// Fan chat history
+router.get(
+  "/:id/chat",
+  chatHistory
+);
+
+// Send authenticated chat message
+router.post(
+  "/:id/chat",
+  authenticate,
+  postChat
 );
 
 export default router;
