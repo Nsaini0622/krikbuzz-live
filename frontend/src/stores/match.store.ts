@@ -1,6 +1,10 @@
 import { create } from "zustand";
 
 import type {
+  CommentaryUpdatedEvent,
+} from "../types/ai";
+
+import type {
   MatchSnapshot,
   BallEvent,
   ConnectionStatus,
@@ -42,6 +46,11 @@ interface MatchStore {
     ball: BallEvent
   ) => boolean;
 
+  // Phase 8: AI commentary updates.
+  updateCommentary: (
+    event: CommentaryUpdatedEvent
+  ) => void;
+
   setConnectionStatus: (
     status: ConnectionStatus
   ) => void;
@@ -63,7 +72,26 @@ function mergeBalls(
   }
 
   for (const ball of incoming) {
-    map.set(ball.seq, ball);
+    const previous = map.get(ball.seq);
+
+    // Preserve AI commentary if incoming
+    // history contains older template text.
+    if (
+      previous &&
+      previous.id === ball.id &&
+      previous.matchId === ball.matchId &&
+      previous.commentarySource === "ai" &&
+      ball.commentarySource !== "ai"
+    ) {
+      map.set(ball.seq, {
+        ...ball,
+        commentary: previous.commentary,
+        commentarySource:
+          previous.commentarySource,
+      });
+    } else {
+      map.set(ball.seq, ball);
+    }
   }
 
   return Array.from(map.values())
@@ -163,17 +191,29 @@ export const useMatchStore =
       const snapshot =
         await fetchMatch(matchId);
 
+      // Refresh recent commentary after reconnect.
+      const recentBalls =
+        await fetchRecentBalls(matchId);
+
       set((state) => {
-        if (
-          state.match &&
-          snapshot.lastSeq <
-            state.match.lastSeq
-        ) {
-          return {};
-        }
+        const history = recentBalls.filter(
+          (ball) =>
+            ball.seq <= state.lastReceivedSeq
+        );
 
         return {
-          match: snapshot,
+          match:
+            state.match &&
+            snapshot.lastSeq <
+              state.match.lastSeq
+              ? state.match
+              : snapshot,
+
+          balls: mergeBalls(
+            state.balls,
+            history
+          ),
+
           error: null,
         };
       });
@@ -188,6 +228,22 @@ export const useMatchStore =
       );
 
       if (result === "duplicate") {
+        // A replayed ball may contain newer
+        // AI commentary.
+        set((current) => ({
+          balls: current.balls.some(
+            (item) =>
+              item.id === ball.id &&
+              item.matchId === ball.matchId &&
+              item.seq === ball.seq
+          )
+            ? mergeBalls(
+                current.balls,
+                [ball]
+              )
+            : current.balls,
+        }));
+
         return true;
       }
 
@@ -273,6 +329,39 @@ export const useMatchStore =
       });
 
       return true;
+    },
+
+    // Phase 8: Update existing ball commentary.
+    updateCommentary: (event) => {
+      set((state) => ({
+        balls: state.balls.map((ball) => {
+          if (
+            ball.id !== event.ballId ||
+            ball.matchId !== event.matchId ||
+            ball.seq !== event.seq
+          ) {
+            return ball;
+          }
+
+          // Prevent older template commentary
+          // from replacing AI commentary.
+          if (
+            ball.commentarySource === "ai" &&
+            event.commentarySource !== "ai"
+          ) {
+            return ball;
+          }
+
+          return {
+            ...ball,
+
+            commentary: event.commentary,
+
+            commentarySource:
+              event.commentarySource,
+          };
+        }),
+      }));
     },
 
     setConnectionStatus: (status) => {

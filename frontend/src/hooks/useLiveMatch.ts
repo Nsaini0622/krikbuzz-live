@@ -1,15 +1,8 @@
+import { useEffect } from "react";
 
-import {
-  useEffect,
-} from "react";
+import { useMatchStore } from "../stores/match.store";
 
-import {
-  useMatchStore,
-} from "../stores/match.store";
-
-import type {
-  WebSocketMessage,
-} from "../types/match";
+import type { WebSocketMessage } from "../types/match";
 
 const BASE_DELAY = 1000;
 const MAX_DELAY = 30000;
@@ -22,8 +15,7 @@ function createWebSocketUrl(
   since: number
 ): string {
   const base =
-    import.meta.env.VITE_WS_URL ||
-    "/ws";
+    import.meta.env.VITE_WS_URL || "/ws";
 
   const url = new URL(
     base,
@@ -38,15 +30,8 @@ function createWebSocketUrl(
     url.protocol = "wss:";
   }
 
-  url.searchParams.set(
-    "matchId",
-    matchId
-  );
-
-  url.searchParams.set(
-    "since",
-    String(since)
-  );
+  url.searchParams.set("matchId", matchId);
+  url.searchParams.set("since", String(since));
 
   return url.toString();
 }
@@ -113,12 +98,11 @@ export function useLiveMatch(
         "reconnecting"
       );
 
-      const exponentialDelay =
-        Math.min(
-          MAX_DELAY,
-          BASE_DELAY *
-            2 ** Math.min(attempts, 10)
-        );
+      const exponentialDelay = Math.min(
+        MAX_DELAY,
+        BASE_DELAY *
+          2 ** Math.min(attempts, 10)
+      );
 
       const jitter =
         Math.random() *
@@ -150,10 +134,8 @@ export function useLiveMatch(
       if (
         socket &&
         (
-          socket.readyState ===
-            WebSocket.OPEN ||
-          socket.readyState ===
-            WebSocket.CONNECTING
+          socket.readyState === WebSocket.OPEN ||
+          socket.readyState === WebSocket.CONNECTING
         )
       ) {
         return;
@@ -163,9 +145,7 @@ export function useLiveMatch(
         bootstrapping = true;
 
         try {
-          await store().loadMatch(
-            matchId
-          );
+          await store().loadMatch(matchId);
         } catch {
           scheduleReconnect();
           return;
@@ -249,9 +229,21 @@ export function useLiveMatch(
         let message: WebSocketMessage;
 
         try {
-          message = JSON.parse(
+          const parsed = JSON.parse(
             event.data
           );
+
+          if (
+            !parsed ||
+            typeof parsed !== "object" ||
+            typeof parsed.type !== "string"
+          ) {
+            throw new Error(
+              "Invalid WebSocket message"
+            );
+          }
+
+          message = parsed;
         } catch {
           ws.close(
             4001,
@@ -262,18 +254,20 @@ export function useLiveMatch(
         }
 
         switch (message.type) {
+          // Connection and replay events
           case "connected":
-          case "replay_start":
+          case "replay_start": {
             store().setConnectionStatus(
               "replaying"
             );
 
             break;
+          }
 
+          // Phase 3 & 4 - Live ball updates
           case "ball": {
             if (
-              message.matchId !==
-              matchId
+              message.matchId !== matchId
             ) {
               ws.close(
                 4001,
@@ -284,21 +278,16 @@ export function useLiveMatch(
             }
 
             const accepted =
-              store().receiveBall(
-                message
-              );
+              store().receiveBall(message);
 
             if (!accepted) {
               console.warn(
                 "[WS] Sequence gap",
                 {
                   expected:
-                    store()
-                      .lastReceivedSeq +
-                    1,
+                    store().lastReceivedSeq + 1,
 
-                  received:
-                    message.seq,
+                  received: message.seq,
                 }
               );
 
@@ -311,9 +300,11 @@ export function useLiveMatch(
             break;
           }
 
-          // Phase 6 - Real-time leaderboard update
+          // Phase 6 - Real-time leaderboard
           case "leaderboard_updated": {
-            if (message.matchId === matchId) {
+            if (
+              message.matchId === matchId
+            ) {
               window.dispatchEvent(
                 new CustomEvent(
                   "krikbuzz:leaderboard-updated",
@@ -327,7 +318,61 @@ export function useLiveMatch(
             break;
           }
 
-          case "replay_complete":
+          // Phase 7 - Real-time fan chat
+          case "chat_message": {
+            if (
+              message.matchId === matchId &&
+              message.message &&
+              message.message.matchId === matchId
+            ) {
+              window.dispatchEvent(
+                new CustomEvent(
+                  "krikbuzz:chat-message",
+                  {
+                    detail: message.message,
+                  }
+                )
+              );
+            }
+
+            break;
+          }
+
+          // Phase 8 - AI commentary update
+          case "commentary_updated": {
+            if (
+              message.matchId === matchId
+            ) {
+              store().updateCommentary(
+                message
+              );
+            }
+
+            break;
+          }
+
+          // Phase 8 - Innings summary
+          case "innings_summary": {
+            if (
+              message.matchId === matchId &&
+              message.summary &&
+              message.summary.matchId === matchId
+            ) {
+              window.dispatchEvent(
+                new CustomEvent(
+                  "krikbuzz:innings-summary",
+                  {
+                    detail: message.summary,
+                  }
+                )
+              );
+            }
+
+            break;
+          }
+
+          // Replay completed
+          case "replay_complete": {
             if (
               message.lastSeq !==
               store().lastReceivedSeq
@@ -346,15 +391,16 @@ export function useLiveMatch(
               "live"
             );
 
-            // Refresh full scoreboard after
-            // replay, including innings target.
+            // Refresh full scoreboard after replay
             void store()
               .refreshSnapshot(matchId)
               .catch(console.error);
 
             break;
+          }
 
-          case "resync_required":
+          // Server requests resynchronization
+          case "resync_required": {
             if (message.reset) {
               store().reset();
             }
@@ -365,27 +411,10 @@ export function useLiveMatch(
             );
 
             break;
-          
-          case "chat_message": {
-  if (
-    message.matchId === matchId &&
-    message.message &&
-    message.message.matchId === matchId
-  ) {
-    window.dispatchEvent(
-      new CustomEvent(
-        "krikbuzz:chat-message",
-        {
-          detail: message.message,
-        }
-      )
-    );
-  }
+          }
 
-  break;
-}
-
-          case "error":
+          // Server error
+          case "error": {
             console.error(
               "[WS]",
               message.message
@@ -397,6 +426,16 @@ export function useLiveMatch(
             );
 
             break;
+          }
+
+          default: {
+            console.warn(
+              "[WS] Unknown event",
+              message
+            );
+
+            break;
+          }
         }
       };
 

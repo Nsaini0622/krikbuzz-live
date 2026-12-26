@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Sparkles } from "lucide-react";
 import type { BallEvent } from "../../types/match";
 
 interface Props {
@@ -9,6 +10,7 @@ function getBallLabel(ball: BallEvent): string {
   if (ball.isWicket) return "W";
   if (ball.extraType === "WIDE") return "Wd";
   if (ball.extraType === "NO_BALL") return "Nb";
+
   if (ball.extraType === "BYE") {
     return `${ball.extraRuns}B`;
   }
@@ -140,6 +142,14 @@ export default function CommentaryFeed({
                     )}
                 </p>
 
+                {/* Phase 8 - AI Commentary Label */}
+                {ball.commentarySource === "ai" && (
+                  <span className="kb-ai-source">
+                    <Sparkles size={14} />
+                    AI Commentary
+                  </span>
+                )}
+
                 <div className="kb-small kb-muted">
                   Score: {ball.scoreAfter}/
                   {ball.wicketsAfter}
@@ -153,7 +163,9 @@ export default function CommentaryFeed({
       {filtered.length > limit && (
         <button
           className="kb-button"
-          onClick={() => setLimit((value) => value + 20)}
+          onClick={() =>
+            setLimit((value) => value + 20)
+          }
         >
           Load more commentary
         </button>

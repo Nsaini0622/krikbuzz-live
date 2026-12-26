@@ -2,6 +2,12 @@ import type {
   ChatMessageEvent,
 } from "./chat";
 
+
+import type {
+  CommentaryUpdatedEvent,
+  InningsSummaryEvent,
+} from "./ai";
+
 export interface MatchSnapshot {
   id: string;
   name: string;
@@ -128,4 +134,6 @@ export type WebSocketMessage =
     innings: number;
     over: number;
   }
-  | ChatMessageEvent;
+  | ChatMessageEvent
+  | CommentaryUpdatedEvent
+| InningsSummaryEvent;

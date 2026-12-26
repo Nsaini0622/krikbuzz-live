@@ -6,6 +6,7 @@
 @import "./styles/match-centre.css";
 @import "./styles/predictions.css";
 @import "./styles/chat.css";
+@import "./styles/ai.css";
 
 @theme {
   --color-brand-50: #ecfdf5;

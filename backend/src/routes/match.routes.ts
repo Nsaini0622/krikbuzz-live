@@ -2,6 +2,13 @@ import { Router } from "express";
 import { Role } from "@prisma/client";
 import { scorecardController } from "../controllers/scorecard.controller";
 
+import rateLimit from "express-rate-limit";
+
+import {
+  askMatchController,
+  inningsSummaryController,
+} from "../controllers/ai.controller";
+
 import {
   postChat,
   chatHistory,
@@ -83,6 +90,28 @@ router.post(
   "/:id/chat",
   authenticate,
   postChat
+);
+
+const askRateLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  limit: 10,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: {
+    message:
+      "Too many questions. Please try again in a minute.",
+  },
+});
+
+router.post(
+  "/:id/ask",
+  askRateLimiter,
+  askMatchController
+);
+
+router.get(
+  "/:id/summaries",
+  inningsSummaryController
 );
 
 export default router;

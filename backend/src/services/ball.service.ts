@@ -4,6 +4,10 @@ import {
   ExtraType,
 } from "@prisma/client";
 
+import {
+  createFallbackCommentary,
+} from "../ai/commentary.rules";
+
 import { prisma } from "../config/database";
 import { ApiError } from "../utils/api-error";
 
@@ -400,13 +404,20 @@ await lockOverPredictions(
               freeHitBefore: innings.freeHit,
               freeHitAfter: next.freeHit,
 
-              commentary: buildCommentary(
-                batter.name,
-                bowler.name,
-                delivery
-              ),
+              commentary: createFallbackCommentary({
+  batter: batter.name,
+  bowler: bowler.name,
+  batterRuns: delivery.batterRuns,
+  extraRuns: delivery.extraRuns,
+  totalRuns: result.totalRuns,
+  extraType: delivery.extraType,
+  isWicket: delivery.isWicket,
+  wicketType: delivery.wicketType,
+  scoreAfter: result.state.runs,
+  wicketsAfter: result.state.wickets,
+}),
 
-              commentarySource: "template",
+commentarySource: "template",
             },
 
             include: ballInclude,

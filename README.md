@@ -199,3 +199,15 @@ Implemented:
 - Sliding-window rate limiting
 - Reconnect recovery and message deduplication
 - Responsive and accessible chat interface
+
+
+### AI Features
+
+- Asynchronous AI commentary selection
+- Deterministic fallback commentary
+- Database-grounded Ask the Match assistant
+- Validated AI fact selection
+- Real-time commentary WebSocket updates
+- Three-highlight innings summaries
+- AI request timeouts and rate limiting
+- Responsive AI assistant interface

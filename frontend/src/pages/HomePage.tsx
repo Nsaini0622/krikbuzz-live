@@ -2,6 +2,10 @@
 import { useState } from "react";
 import ChatPanel from "../components/chat/ChatPanel";
 
+import AskMatchPanel from "../components/ai/AskMatchPanel";
+
+import InningsSummaryPanel from "../components/ai/InningsSummaryPanel";
+
 import PredictionPanel from "../components/predictions/PredictionPanel";
 import PredictionHistory from "../components/predictions/PredictionHistory";
 import Leaderboard from "../components/leaderboard/Leaderboard";
@@ -169,6 +173,19 @@ export default function HomePage() {
 
             {/* Phase 6: Quick navigation buttons */}
             <div className="kb-row kb-wrap">
+              <a
+  href="#ask-match"
+  className="kb-button"
+>
+  Ask the Match
+</a>
+
+<a
+  href="#innings-summary"
+  className="kb-button"
+>
+  Innings Highlights
+</a>
               <a
                 className="kb-button"
                 href="#prediction-panel"
@@ -376,6 +393,9 @@ export default function HomePage() {
                   </div>
                 </section>
                 <ChatPanel key="demo" matchId="demo" />
+                <AskMatchPanel matchId="demo" />
+
+                <InningsSummaryPanel matchId="demo" />
               </aside>
             </div>
           </>
