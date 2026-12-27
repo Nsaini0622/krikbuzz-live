@@ -42,3 +42,16 @@ Thumbs.db
 
 # Docker local data
 postgres-data/
+
+# Playwright
+playwright-report/
+test-results/
+playwright/.cache/
+
+# Local browser testing
+.playwright/
+
+# Environment secrets
+.env
+.env.*
+!.env.example

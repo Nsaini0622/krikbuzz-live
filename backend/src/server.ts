@@ -1,4 +1,8 @@
 import { createServer } from "node:http";
+import {
+  startPushWorker,
+  stopPushWorker,
+} from "./notifications/push.queue";
 
 import app from "./app";
 
@@ -70,10 +74,12 @@ async function startServer() {
   );
 
   if (env.NODE_ENV !== "test") {
-    await startAIWorker();
+  await startAIWorker();
 
-    startAIReconciliation();
-  }
+  await startPushWorker();
+
+  startAIReconciliation();
+}
 
   server.listen(env.PORT, () => {
     console.log(
@@ -131,6 +137,8 @@ async function startServer() {
       await stopAIReconciliation();
 
       await stopAIWorker();
+
+      await stopPushWorker();
 
       await closeAIQueue();
 

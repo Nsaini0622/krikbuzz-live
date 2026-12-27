@@ -1,0 +1,182 @@
+.kb-pwa-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+
+  gap: 8px;
+
+  min-height: 44px;
+  padding: 10px 14px;
+
+  border: 1px solid
+    var(--kb-border, #263342);
+
+  border-radius: 10px;
+
+  background:
+    var(--kb-surface-alt, #1b2838);
+
+  color:
+    var(--kb-text, #f1f5f9);
+
+  font-size: 14px;
+  font-weight: 600;
+
+  cursor: pointer;
+}
+
+.kb-pwa-button:hover {
+  border-color:
+    var(--kb-primary, #34d399);
+}
+
+.kb-pwa-button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.kb-pwa-button:focus-visible,
+.kb-voice-select:focus-visible {
+  outline: 2px solid #34d399;
+  outline-offset: 3px;
+}
+
+.kb-pwa-installed {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+
+  color:
+    var(--kb-primary, #34d399);
+
+  font-size: 13px;
+}
+
+.kb-install-help {
+  font-size: 14px;
+}
+
+.kb-install-help summary {
+  cursor: pointer;
+  padding: 10px 0;
+}
+
+.kb-pwa-update {
+  position: fixed;
+
+  right: 16px;
+  bottom: 16px;
+
+  z-index: 1000;
+
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+
+  gap: 12px;
+  padding: 16px;
+
+  max-width: 420px;
+
+  background: #131e2b;
+  color: #f1f5f9;
+
+  border: 1px solid #263342;
+  border-radius: 14px;
+
+  box-shadow:
+    0 10px 40px rgb(0 0 0 / 25%);
+}
+
+.kb-offline-banner {
+  display: flex;
+  align-items: flex-start;
+
+  gap: 12px;
+  padding: 14px;
+
+  background:
+    rgb(245 158 11 / 12%);
+
+  border: 1px solid
+    rgb(245 158 11 / 35%);
+
+  border-radius: 10px;
+
+  color: #b45309;
+}
+
+[data-theme="dark"]
+.kb-offline-banner {
+  color: #fbbf24;
+}
+
+.kb-offline-score {
+  font-size: clamp(
+    32px,
+    8vw,
+    52px
+  );
+
+  font-weight: 800;
+  letter-spacing: -1px;
+}
+
+.kb-voice-select {
+  min-height: 44px;
+  padding: 8px 12px;
+
+  background:
+    var(--kb-surface-alt, #1b2838);
+
+  color:
+    var(--kb-text, #f1f5f9);
+
+  border: 1px solid
+    var(--kb-border, #263342);
+
+  border-radius: 10px;
+}
+
+.kb-listening {
+  border-color: #f87171;
+  color: #f87171;
+
+  animation:
+    kb-voice-pulse 1.5s infinite;
+}
+
+.kb-spin {
+  animation:
+    kb-pwa-spin 1s linear infinite;
+}
+
+@keyframes kb-voice-pulse {
+  50% {
+    box-shadow:
+      0 0 0 5px rgb(248 113 113 / 15%);
+  }
+}
+
+@keyframes kb-pwa-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (max-width: 480px) {
+  .kb-pwa-update {
+    left: 12px;
+    right: 12px;
+    bottom: 12px;
+
+    max-width: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .kb-listening,
+  .kb-spin {
+    animation: none;
+  }
+}

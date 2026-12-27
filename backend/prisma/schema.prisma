@@ -178,18 +178,18 @@ model Ball {
 }
 
 model Prediction {
-  id          String           @id @default(uuid())
-  userId      String
-  matchId     String
-  cycle       Int
-  innings     Int
-  over        Int
-  bucket      PredictionBucket
-  status      PredictionStatus @default(PENDING)
-  points      Int              @default(0)
-  actualRuns  Int?
-  createdAt   DateTime         @default(now())
-  scoredAt    DateTime?
+  id         String           @id @default(uuid())
+  userId     String
+  matchId    String
+  cycle      Int
+  innings    Int
+  over       Int
+  bucket     PredictionBucket
+  status     PredictionStatus @default(PENDING)
+  points     Int              @default(0)
+  actualRuns Int?
+  createdAt  DateTime         @default(now())
+  scoredAt   DateTime?
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
@@ -201,15 +201,13 @@ model Prediction {
 }
 
 model ChatMessage {
-  id      String @id @default(uuid())
-  userId  String
-  matchId String
-  text    String
-
+  id        String   @id @default(uuid())
+  userId    String
+  matchId   String
+  text      String
   createdAt DateTime @default(now())
 
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
-
+  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
   match Match @relation(fields: [matchId], references: [id], onDelete: Cascade)
 
   @@index([matchId, createdAt])
@@ -217,17 +215,30 @@ model ChatMessage {
 }
 
 model InningsSummary {
-  id      String @id @default(uuid())
-  matchId String
-  cycle   Int
-  innings Int
-
+  id         String   @id @default(uuid())
+  matchId    String
+  cycle      Int
+  innings    Int
   highlights Json
   source     String
-
-  createdAt DateTime @default(now())
+  createdAt  DateTime @default(now())
 
   match Match @relation(fields: [matchId], references: [id], onDelete: Cascade)
 
   @@unique([matchId, cycle, innings])
+}
+
+model PushSubscription {
+  id String @id @default(uuid())
+
+  endpoint String @unique
+  p256dh   String
+  auth     String
+
+  matchId String @default("demo")
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([matchId])
 }

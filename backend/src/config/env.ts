@@ -1,9 +1,21 @@
 import dotenv from 'dotenv'
 import { z } from 'zod'
 
-dotenv.config()
 
 const envSchema = z.object({
+
+  // Phase 10 - Push Notifications
+PUSH_ENABLED: z
+  .enum(["true", "false"])
+  .default("false")
+  .transform(value => value === "true"),
+
+VAPID_SUBJECT: z.string().optional(),
+
+VAPID_PUBLIC_KEY: z.string().optional(),
+
+  VAPID_PRIVATE_KEY: z.string().optional(),
+
   NODE_ENV: z
     .enum(['development', 'test', 'production'])
     .default('development'),

@@ -1,9 +1,15 @@
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
+
+import NotificationPanel from "../components/notifications/NotificationPanel";
+import InstallAppButton from "../components/pwa/InstallAppButton";
+import OfflineScorecardPanel from "../components/pwa/OfflineScorecardPanel";
+
+import { useOnlineStatus } from "../hooks/useOnlineStatus";
+import { saveOfflineScorecard } from "../utils/offline-scorecard";
+
 import ChatPanel from "../components/chat/ChatPanel";
-
 import AskMatchPanel from "../components/ai/AskMatchPanel";
-
 import InningsSummaryPanel from "../components/ai/InningsSummaryPanel";
 
 import PredictionPanel from "../components/predictions/PredictionPanel";
@@ -29,7 +35,6 @@ import { useScorecard } from "../hooks/useScorecard";
 import { useMatchStore } from "../stores/match.store";
 import { useThemeStore } from "../stores/theme.store";
 
-// Phase 6: Added predictions and leaderboard views.
 type View =
   | "live"
   | "scorecard"
@@ -57,7 +62,6 @@ export default function HomePage() {
 
   const { status } = useLiveMatch("demo");
 
-  // Phase 6: Prediction and leaderboard state.
   const predictions = usePredictions("demo");
 
   const match = useMatchStore((state) => state.match);
@@ -80,6 +84,27 @@ export default function HomePage() {
     scorecard?.cycle === match?.currentCycle
       ? scorecard
       : null;
+
+  const online = useOnlineStatus();
+
+  // Phase 10: Save scorecard for offline access.
+  useEffect(() => {
+    if (
+      online &&
+      status === "live" &&
+      match
+    ) {
+      saveOfflineScorecard(
+        match,
+        currentScorecard
+      );
+    }
+  }, [
+    online,
+    status,
+    match,
+    currentScorecard,
+  ]);
 
   const currentInnings =
     currentScorecard?.innings.find(
@@ -116,6 +141,24 @@ export default function HomePage() {
     return null;
   }
 
+  // Phase 10: Offline scorecard fallback.
+  if (!online) {
+    return (
+      <div
+        className="kb-app"
+        data-theme={theme}
+      >
+        <MatchNavbar />
+
+        <main className="kb-container kb-stack">
+          <OfflineScorecardPanel
+            matchId="demo"
+          />
+        </main>
+      </div>
+    );
+  }
+
   return (
     <div className="kb-app" data-theme={theme}>
       <a
@@ -131,7 +174,9 @@ export default function HomePage() {
         id="match-centre"
         className="kb-container kb-stack"
       >
-        {!match && loading && <LoadingSkeleton />}
+        {!match && loading && (
+          <LoadingSkeleton />
+        )}
 
         {!match && !loading && (
           <ErrorState
@@ -147,6 +192,11 @@ export default function HomePage() {
               status={status}
               lastSeq={lastSeq}
             />
+
+            {/* Phase 10: PWA installation */}
+            <div className="kb-row kb-wrap">
+              <InstallAppButton />
+            </div>
 
             {status !== "live" && (
               <div
@@ -165,27 +215,28 @@ export default function HomePage() {
             />
 
             <a
-  href="#fan-chat"
-  className="kb-button"
->
-  Fan Chat
-</a>
+              href="#fan-chat"
+              className="kb-button"
+            >
+              Fan Chat
+            </a>
 
-            {/* Phase 6: Quick navigation buttons */}
+            {/* Quick navigation buttons */}
             <div className="kb-row kb-wrap">
               <a
-  href="#ask-match"
-  className="kb-button"
->
-  Ask the Match
-</a>
+                href="#ask-match"
+                className="kb-button"
+              >
+                Ask the Match
+              </a>
 
-<a
-  href="#innings-summary"
-  className="kb-button"
->
-  Innings Highlights
-</a>
+              <a
+                href="#innings-summary"
+                className="kb-button"
+              >
+                Innings Highlights
+              </a>
+
               <a
                 className="kb-button"
                 href="#prediction-panel"
@@ -268,7 +319,9 @@ export default function HomePage() {
 
                 {/* Live commentary */}
                 {view === "live" && (
-                  <CommentaryFeed balls={currentBalls} />
+                  <CommentaryFeed
+                    balls={currentBalls}
+                  />
                 )}
 
                 {/* Detailed scorecard */}
@@ -289,14 +342,14 @@ export default function HomePage() {
                   />
                 )}
 
-                {/* Phase 6: Prediction history */}
+                {/* Prediction history */}
                 {view === "predictions" && (
                   <PredictionHistory
                     predictions={predictions.history}
                   />
                 )}
 
-                {/* Phase 6: Full leaderboard */}
+                {/* Full leaderboard */}
                 {view === "leaderboard" && (
                   <Leaderboard
                     data={predictions.leaderboard}
@@ -306,7 +359,7 @@ export default function HomePage() {
               </section>
 
               <aside className="kb-stack">
-                {/* Phase 6: Next-over prediction panel */}
+                {/* Next-over prediction panel */}
                 <PredictionPanel
                   key={[
                     predictions.predictionWindow?.cycle,
@@ -326,7 +379,7 @@ export default function HomePage() {
                   onSubmit={predictions.submit}
                 />
 
-                {/* Phase 6: Prediction error state */}
+                {/* Prediction error state */}
                 {predictions.error && (
                   <ErrorState
                     message={predictions.error}
@@ -334,7 +387,7 @@ export default function HomePage() {
                   />
                 )}
 
-                {/* Phase 6: Sidebar leaderboard */}
+                {/* Sidebar leaderboard */}
                 {view !== "leaderboard" && (
                   <Leaderboard
                     data={predictions.leaderboard}
@@ -342,7 +395,7 @@ export default function HomePage() {
                   />
                 )}
 
-                {/* Existing recent overs */}
+                {/* Recent overs */}
                 <div className="kb-card">
                   <RecentOvers
                     overs={
@@ -351,7 +404,7 @@ export default function HomePage() {
                   />
                 </div>
 
-                {/* Existing match information */}
+                {/* Match information */}
                 <section className="kb-card kb-stack">
                   <h2 className="kb-heading">
                     Match information
@@ -392,9 +445,20 @@ export default function HomePage() {
                     <strong>Simulator</strong>
                   </div>
                 </section>
-                <ChatPanel key="demo" matchId="demo" />
+
+                {/* Phase 10: Wicket push notifications */}
+                <NotificationPanel />
+
+                {/* Phase 7: Fan chat */}
+                <ChatPanel
+                  key="demo"
+                  matchId="demo"
+                />
+
+                {/* Phase 8 and 10: AI and voice assistant */}
                 <AskMatchPanel matchId="demo" />
 
+                {/* Phase 8: Innings highlights */}
                 <InningsSummaryPanel matchId="demo" />
               </aside>
             </div>

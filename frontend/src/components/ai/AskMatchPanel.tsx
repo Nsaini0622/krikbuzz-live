@@ -3,6 +3,13 @@ import {
   type FormEvent,
 } from "react";
 
+import VoiceInputButton
+  from "../voice/VoiceInputButton";
+
+import SpeakAnswerButton
+  from "../voice/SpeakAnswerButton";
+
+
 import {
   Sparkles,
   Send,
@@ -175,6 +182,10 @@ export default function AskMatchPanel({
 
               <div>
                 <p>{item.response.answer}</p>
+                <SpeakAnswerButton
+  answer={item.response.answer}
+/>
+                
 
                 <div className="kb-ai-source">
                   <ShieldCheck size={13} />
@@ -223,6 +234,14 @@ export default function AskMatchPanel({
             setQuestion(event.target.value)
           }
         />
+
+        <VoiceInputButton
+  disabled={loading}
+
+  onTranscript={(transcript) => {
+    setQuestion(transcript);
+  }}
+/>
 
         <button
           type="submit"

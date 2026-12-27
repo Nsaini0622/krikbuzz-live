@@ -226,3 +226,20 @@ Implemented:
 - Configurable WebSocket load testing
 
 See [Scaling Documentation](docs/SCALING.md).
+
+
+### PWA and Bonus Features
+
+- Installable Progressive Web App
+- Custom Workbox service worker
+- Offline scorecard with saved timestamp
+- Application update notifications
+- Background wicket push notifications
+- VAPID-secured Web Push delivery
+- BullMQ notification processing
+- Voice-based Ask the Match
+- English and Hindi speech input options
+- Text-to-speech match answers
+- Playwright browser testing
+
+See [PWA Documentation](docs/PWA.md).

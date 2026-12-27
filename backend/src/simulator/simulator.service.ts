@@ -1,6 +1,11 @@
 import { env } from "../config/env";
 
 import {
+  enqueueWicketNotification,
+} from "../notifications/push.queue";
+
+
+import {
   ApiError,
 } from "../utils/api-error";
 
@@ -79,6 +84,18 @@ async function processBall(
 
   // Ball is already committed in PostgreSQL.
   await safePublish(matchId, ball);
+
+  // Phase 10 - Wicket push notifications
+if (ball.isWicket) {
+  void enqueueWicketNotification(
+    ball.id
+  ).catch(error => {
+    console.error(
+      "[Push] Enqueue failed",
+      error
+    );
+  });
+}
 
   const inningsCompleted =
     ball.match?.inningsCompleted === true;

@@ -1,6 +1,9 @@
 
 import { useEffect } from 'react'
 
+import PWAUpdatePrompt
+  from "./components/pwa/PWAUpdatePrompt";
+
 import {
   BrowserRouter,
   Routes,
@@ -42,6 +45,7 @@ function App() {
           },
         }}
       />
+      <PWAUpdatePrompt />
 
       <Routes>
         <Route
