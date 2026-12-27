@@ -8,6 +8,7 @@
 @import "./styles/chat.css";
 @import "./styles/ai.css";
 @import "./styles/pwa.css";
+@import "./styles/accessibility.css";
 @theme {
   --color-brand-50: #ecfdf5;
   --color-brand-400: #34d399;

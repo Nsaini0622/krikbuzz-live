@@ -23,7 +23,12 @@ export default function BattingTable({
         {innings.battingTeam} batting
       </h3>
 
-      <div className="kb-table-wrap">
+<div
+  className="kb-table-wrap"
+  tabIndex={0}
+  role="region"
+  aria-label="Batting scorecard"
+>
         <table
           className="kb-table"
           aria-label={`${innings.battingTeam} batting statistics`}

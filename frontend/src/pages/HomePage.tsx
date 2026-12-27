@@ -1,16 +1,20 @@
 
-import { useEffect, useState } from "react";
+import {
+  lazy,
+  Suspense,
+  useEffect,
+  useMemo,
+  useState,
+} from "react";
 
 import NotificationPanel from "../components/notifications/NotificationPanel";
 import InstallAppButton from "../components/pwa/InstallAppButton";
 import OfflineScorecardPanel from "../components/pwa/OfflineScorecardPanel";
+import DeferredSection from "../components/ui/DeferredSection";
 
 import { useOnlineStatus } from "../hooks/useOnlineStatus";
 import { saveOfflineScorecard } from "../utils/offline-scorecard";
 
-import ChatPanel from "../components/chat/ChatPanel";
-import AskMatchPanel from "../components/ai/AskMatchPanel";
-import InningsSummaryPanel from "../components/ai/InningsSummaryPanel";
 
 import PredictionPanel from "../components/predictions/PredictionPanel";
 import PredictionHistory from "../components/predictions/PredictionHistory";
@@ -34,6 +38,17 @@ import { useScorecard } from "../hooks/useScorecard";
 
 import { useMatchStore } from "../stores/match.store";
 import { useThemeStore } from "../stores/theme.store";
+const ChatPanel = lazy(
+  () => import("../components/chat/ChatPanel")
+);
+
+const AskMatchPanel = lazy(
+  () => import("../components/ai/AskMatchPanel")
+);
+
+const InningsSummaryPanel = lazy(
+  () => import("../components/ai/InningsSummaryPanel")
+);
 
 type View =
   | "live"
@@ -111,9 +126,14 @@ export default function HomePage() {
       (item) => item.number === match?.innings
     );
 
-  const currentBalls = balls.filter(
-    (ball) => ball.cycle === match?.currentCycle
-  );
+  const currentBalls = useMemo(
+  () =>
+    balls.filter(
+      (ball) =>
+        ball.cycle === match?.currentCycle
+    ),
+  [balls, match?.currentCycle]
+);
 
   function renderScorecard() {
     if (currentScorecard) {
@@ -171,9 +191,10 @@ export default function HomePage() {
       <MatchNavbar />
 
       <main
-        id="match-centre"
-        className="kb-container kb-stack"
-      >
+  id="match-centre"
+  tabIndex={-1}
+  className="kb-container kb-stack"
+>
         {!match && loading && (
           <LoadingSkeleton />
         )}
@@ -449,17 +470,22 @@ export default function HomePage() {
                 {/* Phase 10: Wicket push notifications */}
                 <NotificationPanel />
 
-                {/* Phase 7: Fan chat */}
-                <ChatPanel
-                  key="demo"
-                  matchId="demo"
-                />
+<Suspense fallback={<LoadingSkeleton />}>
+  <ChatPanel key="demo" matchId="demo" />
+</Suspense>
 
-                {/* Phase 8 and 10: AI and voice assistant */}
-                <AskMatchPanel matchId="demo" />
+<Suspense fallback={<LoadingSkeleton />}>
+  <AskMatchPanel matchId="demo" />
+</Suspense>
 
-                {/* Phase 8: Innings highlights */}
-                <InningsSummaryPanel matchId="demo" />
+<DeferredSection
+  minHeight={180}
+  rootMargin="200px"
+>
+  <Suspense fallback={<LoadingSkeleton />}>
+    <InningsSummaryPanel matchId="demo" />
+  </Suspense>
+</DeferredSection>
               </aside>
             </div>
           </>

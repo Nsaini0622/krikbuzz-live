@@ -77,11 +77,11 @@ export default function VoiceInputButton({
               : "kb-pwa-button"
           }
 
-          aria-label={
-            listening
-              ? "Stop listening"
-              : "Start voice input"
-          }
+          // aria-label={
+          //   listening
+          //     ? "Stop listening"
+          //     : "Start voice input"
+          // }
 
           aria-pressed={listening}
 

@@ -12,6 +12,32 @@ import {
   isAllowedPushEndpoint,
 } from "./push.validator";
 
+interface PushSubscriptionDelegate {
+  findMany(args: {
+    where: {
+      matchId: string;
+      id?: { gt: string };
+    };
+    orderBy: { id: "asc" };
+    take: number;
+  }): Promise<Array<{
+    id: string;
+    endpoint: string;
+    p256dh: string;
+    auth: string;
+  }>>;
+
+  deleteMany(args: {
+    where: { id: string };
+  }): Promise<unknown>;
+}
+
+const pushSubscription = (
+  prisma as unknown as {
+    pushSubscription: PushSubscriptionDelegate;
+  }
+).pushSubscription;
+
 export interface WicketNotification {
   title: string;
   body: string;
@@ -114,7 +140,7 @@ export async function sendWicketNotification(
 
   while (true) {
     const subscriptions =
-      await prisma.pushSubscription.findMany({
+      await pushSubscription.findMany({
         where: {
   matchId: ball.matchId,
 
@@ -199,7 +225,7 @@ export async function sendWicketNotification(
               statusCode === 404 ||
               statusCode === 410
             ) {
-              await prisma.pushSubscription
+              await pushSubscription
                 .deleteMany({
                   where: {
                     id: subscription.id,

@@ -2,7 +2,7 @@ import type {
   RequestHandler,
 } from "express";
 
-import rateLimit from "express-rate-limit";
+import { rateLimit } from "express-rate-limit";
 
 import { env } from "../config/env";
 

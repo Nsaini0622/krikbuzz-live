@@ -19,6 +19,16 @@ import {
 
 const router = Router();
 
+const pushSubscription = (prisma as unknown as {
+  pushSubscription: {
+    findUnique: (args: {
+      where: { endpoint: string };
+    }) => Promise<{ auth: string } | null>;
+    upsert: (args: unknown) => Promise<unknown>;
+    deleteMany: (args: unknown) => Promise<unknown>;
+  };
+}).pushSubscription;
+
 const limiter = distributedRateLimit(
   "push-subscriptions",
   20,
@@ -56,7 +66,7 @@ router.post(
         );
 
       const existing =
-        await prisma.pushSubscription
+        await pushSubscription
           .findUnique({
             where: {
               endpoint: data.endpoint,
@@ -75,7 +85,7 @@ router.post(
         return;
       }
 
-      await prisma.pushSubscription.upsert({
+      await pushSubscription.upsert({
         where: {
           endpoint: data.endpoint,
         },
@@ -112,7 +122,7 @@ router.post(
           req.body
         );
 
-      await prisma.pushSubscription
+      await pushSubscription
         .deleteMany({
           where: {
             endpoint: data.endpoint,
