@@ -1,6 +1,14 @@
 
 @import "tailwindcss";
-
+@import "tailwindcss";
+@import "./styles/match-centre.css";
+@import "tailwindcss";
+@import "./styles/match-centre.css";
+@import "./styles/predictions.css";
+@import "./styles/chat.css";
+@import "./styles/ai.css";
+@import "./styles/pwa.css";
+@import "./styles/accessibility.css";
 @theme {
   --color-brand-50: #ecfdf5;
   --color-brand-400: #34d399;
@@ -53,3 +61,5 @@ input:focus-visible {
   background: #10b981;
   color: #ffffff;
 }
+
+

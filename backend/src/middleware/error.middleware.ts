@@ -5,6 +5,8 @@ import type {
   NextFunction,
 } from 'express'
 
+import { ZodError } from 'zod'
+import { ApiError } from '../utils/api-error'
 import { env } from '../config/env'
 
 export function notFound(
@@ -28,7 +30,23 @@ export function errorHandler(
     return
   }
 
-  console.error(error)
+  if (error instanceof ZodError) {
+    res.status(400).json({
+      error: 'Validation failed',
+      details: error.issues.map((issue) => ({
+        field: issue.path.join('.'),
+        message: issue.message,
+      })),
+    })
+    return
+  }
+
+  if (error instanceof ApiError) {
+    res.status(error.status).json({
+      error: error.message,
+    })
+    return
+  }
 
   const status =
     typeof error.status === 'number' &&
@@ -36,6 +54,10 @@ export function errorHandler(
     error.status <= 599
       ? error.status
       : 500
+
+  if (status >= 500) {
+    console.error(error)
+  }
 
   res.status(status).json({
     error:

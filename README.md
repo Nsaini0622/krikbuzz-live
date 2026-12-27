@@ -105,21 +105,16 @@ From the frontend directory:
 
 ## Development Status
 
-- [x] Frontend foundation
-- [x] Backend foundation
-- [x] PostgreSQL and Prisma setup
-- [x] Health API
-- [x] Initial demo match
-- [x] WebSocket connection foundation
-- [x] Initial automated tests
-- [ ] Authentication and roles
+- [x] Complete database schema
+- [x] Authentication and roles
+- [x] Signup and login UI
+- [x] Admin authorization
+- [x] Authentication security tests
 - [ ] Cricket ball simulator
 - [ ] Persistent ball events and replay
 - [ ] Predictions and leaderboard
 - [ ] Fan chat and moderation
 - [ ] AI commentary and Q&A
-- [ ] Redis scaling
-- [ ] Production deployment
 
 ## Disclaimer
 
@@ -127,3 +122,124 @@ All cricket match data in this application
 is simulated for demonstration purposes.
 
 This project is not affiliated with Cricbuzz.
+
+
+## Phase 3 — Cricket Simulator
+
+Implemented:
+
+- Persistent T20 cricket scoring engine
+- India and Australia playing XI
+- Automatic delivery generation
+- Legal and illegal deliveries
+- Wickets and free hits
+- Strike and bowling rotation
+- Innings transitions and target calculation
+- Continuous demo match cycles
+- Atomic PostgreSQL transactions
+- Persistent ball sequence numbers
+- Admin-only manual simulation
+- Live React scoreboard
+- Ball-by-ball commentary feed
+- Unit and integration test coverage
+
+
+### Phase 4 — Real-Time WebSockets
+
+- Persistent missed-ball replay
+- Ordered replay before live delivery
+- Sequence gap detection
+- Duplicate prevention
+- Heartbeat monitoring
+- Exponential reconnect backoff
+- Slow-client backpressure protection
+- Live connection status UI
+- 50-client integration benchmark
+- Broadcast latency measurement
+- Automated sequence validation tests
+
+## Phase 5 - Professional Match Centre
+
+- Responsive mobile-first cricket dashboard
+- Detailed live scoreboard
+- Persistent batting and bowling statistics
+- Innings selection
+- Recent overs visualization
+- Ball-by-ball commentary and filters
+- Dark and light themes
+- Responsive navigation
+- Loading and error states
+- Accessibility support
+- Scorecard API and automated tests
+
+
+## Phase 6 - Predictions and Leaderboard
+
+- Authenticated next-over predictions
+- Three prediction buckets
+- Prediction window validation
+- First-delivery locking
+- Database-level duplicate prevention
+- Transactional automatic settlement
+- Exact and adjacent bucket scoring
+- Incomplete-over cancellation
+- Persistent prediction history
+- Live leaderboard
+- WebSocket leaderboard notifications
+- Responsive prediction interface
+- Automated unit and integration tests
+
+
+### Real-Time Fan Chat
+
+- Authenticated fan messaging
+- Persistent PostgreSQL chat history
+- Native WebSocket message broadcasting
+- AI-powered content moderation
+- Sliding-window rate limiting
+- Reconnect recovery and message deduplication
+- Responsive and accessible chat interface
+
+
+### AI Features
+
+- Asynchronous AI commentary selection
+- Deterministic fallback commentary
+- Database-grounded Ask the Match assistant
+- Validated AI fact selection
+- Real-time commentary WebSocket updates
+- Three-highlight innings summaries
+- AI request timeouts and rate limiting
+- Responsive AI assistant interface
+
+
+### Distributed Scaling
+
+- Multi-instance Express backend
+- Redis Pub/Sub WebSocket broadcasting
+- Distributed sliding-window rate limiting
+- Redis simulator leader election
+- PostgreSQL simulator coordination
+- BullMQ persistent AI job queues
+- Automatic WebSocket reconnect and replay
+- Nginx load balancing
+- Configurable WebSocket load testing
+
+See [Scaling Documentation](docs/SCALING.md).
+
+
+### PWA and Bonus Features
+
+- Installable Progressive Web App
+- Custom Workbox service worker
+- Offline scorecard with saved timestamp
+- Application update notifications
+- Background wicket push notifications
+- VAPID-secured Web Push delivery
+- BullMQ notification processing
+- Voice-based Ask the Match
+- English and Hindi speech input options
+- Text-to-speech match answers
+- Playwright browser testing
+
+See [PWA Documentation](docs/PWA.md).
