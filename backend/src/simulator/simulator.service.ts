@@ -1,8 +1,17 @@
 import { env } from "../config/env";
 
 import {
-  generateNextBall,
-} from "../services/ball.service";
+  ApiError,
+} from "../utils/api-error";
+
+import {
+  generateCoordinatedBall,
+} from "../scaling/simulator-guard";
+
+import {
+  acquireOrRenewLeadership,
+  releaseLeadership,
+} from "../scaling/leader-lock";
 
 import {
   queueBallCommentary,
@@ -12,99 +21,180 @@ import {
   queueInningsSummary,
 } from "../ai/innings-summary.service";
 
-type BallEvent = Awaited<
-  ReturnType<typeof generateNextBall>
->;
+import {
+  enqueueCommentary,
+  enqueueInningsSummary,
+} from "../jobs/ai-job-queue";
 
 type Publisher = (
   matchId: string,
   event: unknown
-) => void;
+) => void | Promise<void>;
 
 let publisher: Publisher = () => {};
 
-let timer: ReturnType<typeof setInterval> | null = null;
+let timer:
+  | ReturnType<typeof setInterval>
+  | null = null;
 
 let running = false;
+let leader = false;
 
-let queue: Promise<unknown> = Promise.resolve();
+let queue: Promise<unknown> =
+  Promise.resolve();
 
 export function configureSimulator(
   publish: Publisher
-): void {
+) {
   publisher = publish;
 }
 
-export function simulateBall(
-  matchId = "demo"
-): Promise<BallEvent> {
-  const task = queue.then(async () => {
-    const ball = await generateNextBall(matchId);
+async function safePublish(
+  matchId: string,
+  event: unknown
+) {
+  try {
+    await publisher(matchId, event);
+  } catch (error) {
+    console.error(
+      "[Simulator] Publish failed",
+      error
+    );
+  }
+}
 
-    try {
-      // Broadcast live ball immediately.
-      publisher(matchId, ball);
+async function processBall(
+  matchId: string,
+  automatic: boolean
+) {
+  const ball =
+    await generateCoordinatedBall(
+      matchId,
+      automatic
+    );
 
-      // Phase 6: Leaderboard updates.
-      const overCompleted =
-        ball.isLegal &&
-        ball.legalBallsAfter % 6 === 0;
+  if (!ball) {
+    return null;
+  }
 
-      const inningsCompleted =
-        ball.match?.inningsCompleted === true;
+  // Ball is already committed in PostgreSQL.
+  await safePublish(matchId, ball);
 
-      if (overCompleted || inningsCompleted) {
-        publisher(matchId, {
-          type: "leaderboard_updated",
-          matchId,
-          lastSeq: ball.seq,
-          cycle: ball.cycle,
-          innings: ball.innings,
-          over: ball.over,
-        });
-      }
-    } catch (error) {
-      console.error(
-        "[Simulator] Broadcast failed:",
-        error
-      );
+  const inningsCompleted =
+    ball.match?.inningsCompleted === true;
+
+  const overCompleted =
+    ball.isLegal &&
+    ball.legalBallsAfter % 6 === 0;
+
+  if (
+    overCompleted ||
+    inningsCompleted
+  ) {
+    await safePublish(matchId, {
+      type: "leaderboard_updated",
+      matchId,
+      lastSeq: ball.seq,
+      cycle: ball.cycle,
+      innings: ball.innings,
+      over: ball.over,
+    });
+  }
+
+  if (env.REDIS_ENABLED) {
+    // Do not delay the live ball feed
+    // while waiting for AI processing.
+    void enqueueCommentary(ball.id)
+      .catch(error => {
+        console.error(
+          "[AI Queue] Commentary enqueue failed",
+          error
+        );
+      });
+
+    if (inningsCompleted) {
+      void enqueueInningsSummary(
+        matchId,
+        ball.cycle,
+        ball.innings
+      ).catch(error => {
+        console.error(
+          "[AI Queue] Summary enqueue failed",
+          error
+        );
+      });
     }
-
-    // Phase 8: Background AI commentary.
+  } else {
     queueBallCommentary(
       ball.id,
       (id, event) => {
-        publisher(id, event);
+        void safePublish(id, event);
       }
     );
 
-    // Phase 8: Completed innings summary.
-    if (ball.match?.inningsCompleted === true) {
+    if (inningsCompleted) {
       queueInningsSummary(
         matchId,
         ball.cycle,
         ball.innings,
         (id, event) => {
-          publisher(id, event);
+          void safePublish(id, event);
         }
       );
     }
+  }
 
-    return ball;
-  });
+  console.log(
+    `[Simulator:${env.INSTANCE_ID}] ` +
+    `#${ball.seq} | ` +
+    `Cycle ${ball.cycle} | ` +
+    `Innings ${ball.innings} | ` +
+    `${ball.scoreAfter}/${ball.wicketsAfter}`
+  );
 
-  // Keep queue running even if a task fails.
-  queue = task.catch(() => undefined);
+  return ball;
+}
+
+function enqueueSimulation(
+  matchId: string,
+  automatic: boolean
+) {
+  const task = queue.then(() =>
+    processBall(matchId, automatic)
+  );
+
+  queue = task.catch(() => {});
 
   return task;
 }
 
-export function startSimulator(): void {
-  if (timer !== null) {
+export async function simulateBall(
+  matchId = "demo"
+) {
+  const ball = await enqueueSimulation(
+    matchId,
+    false
+  );
+
+  if (!ball) {
+    throw new ApiError(
+      409,
+      "Simulator busy"
+    );
+  }
+
+  return ball;
+}
+
+export function startSimulator() {
+  if (
+    timer ||
+    !env.SIMULATOR_ENABLED
+  ) {
     return;
   }
 
-  const tick = async () => {
+  async function tick() {
     if (running) {
       return;
     }
@@ -112,27 +202,43 @@ export function startSimulator(): void {
     running = true;
 
     try {
-      const ball = await simulateBall(
-        env.MATCH_ID
-      );
+      const ownsLease =
+        await acquireOrRenewLeadership();
 
-      console.log(
-        `[Simulator] #${ball.seq} | ` +
-        `Cycle ${ball.cycle} | ` +
-        `Innings ${ball.innings} | ` +
-        `${ball.batter} | ` +
-        `${ball.scoreAfter}/${ball.wicketsAfter} ` +
-        `(${ball.overs} overs)`
+      if (!ownsLease) {
+        if (leader) {
+          console.log(
+            "[Simulator] Leadership lost"
+          );
+        }
+
+        leader = false;
+        return;
+      }
+
+      if (!leader) {
+        console.log(
+          `[Simulator] Leader: ${env.INSTANCE_ID}`
+        );
+      }
+
+      leader = true;
+
+      await enqueueSimulation(
+        env.MATCH_ID,
+        true
       );
     } catch (error) {
+      leader = false;
+
       console.error(
-        "[Simulator] Ball generation failed:",
+        "[Simulator]",
         error
       );
     } finally {
       running = false;
     }
-  };
+  }
 
   void tick();
 
@@ -140,20 +246,30 @@ export function startSimulator(): void {
     () => void tick(),
     env.BALL_INTERVAL_MS
   );
-
-  console.log(
-    `[Simulator] Started with interval ` +
-    `${env.BALL_INTERVAL_MS}ms`
-  );
 }
 
-export async function stopSimulator(): Promise<void> {
-  if (timer !== null) {
+export async function stopSimulator() {
+  if (timer) {
     clearInterval(timer);
     timer = null;
   }
 
+  while (running) {
+    await new Promise(resolve =>
+      setTimeout(resolve, 50)
+    );
+  }
+
   await queue;
 
-  console.log("[Simulator] Stopped");
+  try {
+    await releaseLeadership();
+  } catch (error) {
+    console.error(
+      "[Simulator] Release failed",
+      error
+    );
+  }
+
+  leader = false;
 }

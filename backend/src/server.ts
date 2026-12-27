@@ -1,6 +1,7 @@
-import { createServer } from "http";
+import { createServer } from "node:http";
 
 import app from "./app";
+
 import { env } from "./config/env";
 
 import {
@@ -9,8 +10,19 @@ import {
 } from "./config/database";
 
 import {
+  connectRedis,
+  disconnectRedis,
+} from "./redis/client";
+
+import {
+  initializeEventBus,
+  dispatchMatchEvent,
+  closeEventBus,
+} from "./redis/event-bus";
+
+import {
   initializeWebSocket,
-  broadcastToMatch,
+  disconnectAllMatchSockets,
 } from "./websocket/hub";
 
 import {
@@ -23,22 +35,57 @@ import {
   stopSimulator,
 } from "./simulator/simulator.service";
 
+import {
+  startAIWorker,
+  stopAIWorker,
+} from "./jobs/ai-worker";
+
+import {
+  closeAIQueue,
+} from "./jobs/ai-job-queue";
+
+import {
+  startAIReconciliation,
+  stopAIReconciliation,
+} from "./jobs/reconciliation";
+
 async function startServer() {
   await connectDatabase();
+
+  await connectRedis();
 
   await seedDemoMatch();
 
   const server = createServer(app);
 
-  const wss = initializeWebSocket(server);
+  const wss =
+    initializeWebSocket(server);
 
-  configureSimulator((matchId, event) => {
-    broadcastToMatch(matchId, event);
+  await initializeEventBus(() => {
+    disconnectAllMatchSockets();
   });
+
+  configureSimulator(
+    dispatchMatchEvent
+  );
+
+  if (env.NODE_ENV !== "test") {
+    await startAIWorker();
+
+    startAIReconciliation();
+  }
 
   server.listen(env.PORT, () => {
     console.log(
-      `Server running on http://localhost:${env.PORT}`
+      `[Server] ${env.INSTANCE_ID}`
+    );
+
+    console.log(
+      `[Server] Port ${env.PORT}`
+    );
+
+    console.log(
+      `[Server] Redis: ${env.REDIS_ENABLED}`
     );
 
     if (env.NODE_ENV !== "test") {
@@ -48,57 +95,68 @@ async function startServer() {
 
   let shuttingDown = false;
 
-  async function shutdown(signal: string) {
+  async function shutdown(
+    signal: string
+  ) {
     if (shuttingDown) return;
 
     shuttingDown = true;
 
     console.log(
-      `Received ${signal}. Shutting down...`
+      `[Shutdown] ${signal}`
     );
 
-    setTimeout(() => {
+    const timeout = setTimeout(() => {
       process.exit(1);
-    }, 10000).unref();
+    }, 30000);
+
+    timeout.unref();
 
     try {
-      const httpClosed = new Promise<void>(
-        (resolve, reject) => {
-          server.close((error) => {
-            if (error) reject(error);
-            else resolve();
+      const httpClosed =
+        new Promise<void>((resolve, reject) => {
+          server.close(error => {
+            if (error) {
+              reject(error);
+            } else {
+              resolve();
+            }
           });
+        });
+
+      disconnectAllMatchSockets();
+
+      await stopSimulator();
+
+      await stopAIReconciliation();
+
+      await stopAIWorker();
+
+      await closeAIQueue();
+
+      await closeEventBus();
+
+      await new Promise<void>(
+        resolve => {
+          wss.close(() => resolve());
         }
       );
 
-      const simulatorStopped = stopSimulator();
+      await httpClosed;
 
-      for (const client of wss.clients) {
-        client.terminate();
-      }
-
-      const wsClosed = new Promise<void>(
-        (resolve, reject) => {
-          wss.close((error) => {
-            if (error) reject(error);
-            else resolve();
-          });
-        }
-      );
-
-      await Promise.all([
-        httpClosed,
-        wsClosed,
-        simulatorStopped,
-      ]);
+      await disconnectRedis();
 
       await disconnectDatabase();
 
-      console.log("Server stopped successfully");
+      clearTimeout(timeout);
 
       process.exit(0);
     } catch (error) {
-      console.error("Shutdown error:", error);
+      console.error(
+        "[Shutdown]",
+        error
+      );
+
       process.exit(1);
     }
   }
@@ -112,7 +170,11 @@ async function startServer() {
   });
 }
 
-startServer().catch((error) => {
-  console.error("Failed to start server:", error);
+startServer().catch(error => {
+  console.error(
+    "[Startup failed]",
+    error
+  );
+
   process.exit(1);
 });

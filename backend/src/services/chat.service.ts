@@ -4,8 +4,8 @@ import { prisma } from "../config/database";
 import { ApiError } from "../utils/api-error";
 
 import {
-  chatRateLimiter,
-} from "../chat/chat-rate-limiter";
+  consumeChatLimit,
+} from "../chat/distributed-chat-limiter";
 
 import {
   moderateChatMessage,
@@ -77,8 +77,8 @@ export function createChatService(
       throw new ApiError(404, "Match not found");
     }
 
-    chatRateLimiter.consume(userId);
-
+    await consumeChatLimit(userId);
+    
     const moderation = await moderator(text);
 
     if (!moderation.allowed) {

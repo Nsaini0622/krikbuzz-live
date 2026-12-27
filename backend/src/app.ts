@@ -1,4 +1,6 @@
 
+import readinessRoutes
+  from "./routes/readiness.routes";
 import express from 'express'
 import cors from 'cors'
 import helmet from 'helmet'
@@ -16,6 +18,16 @@ import {
 } from './middleware/error.middleware'
 
 const app = express()
+
+if (process.env.TRUST_PROXY === "true") {
+  app.set("trust proxy", 1);
+}
+
+app.use(
+  "/api/ready",
+  readinessRoutes
+);
+
 
 app.disable('x-powered-by')
 

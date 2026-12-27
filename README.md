@@ -211,3 +211,18 @@ Implemented:
 - Three-highlight innings summaries
 - AI request timeouts and rate limiting
 - Responsive AI assistant interface
+
+
+### Distributed Scaling
+
+- Multi-instance Express backend
+- Redis Pub/Sub WebSocket broadcasting
+- Distributed sliding-window rate limiting
+- Redis simulator leader election
+- PostgreSQL simulator coordination
+- BullMQ persistent AI job queues
+- Automatic WebSocket reconnect and replay
+- Nginx load balancing
+- Configurable WebSocket load testing
+
+See [Scaling Documentation](docs/SCALING.md).

@@ -34,6 +34,73 @@ const MAX_BUFFER_BYTES = 1024 * 1024;
 const MAX_PENDING_BALLS = 5000;
 const HEARTBEAT_INTERVAL = 30000;
 
+// Phase 9 - Sequence recovery configuration
+const SEQUENCE_CHECK_INTERVAL = 5000;
+
+let sequenceCheckRunning = false;
+
+// Phase 9 - Disconnect all connected clients
+export function disconnectAllMatchSockets() {
+  for (const sockets of rooms.values()) {
+    for (const socket of sockets) {
+      socket.terminate();
+    }
+  }
+}
+
+// Phase 9 - Verify persistent database sequences
+export async function verifyLiveSequences() {
+  if (sequenceCheckRunning) {
+    return;
+  }
+
+  sequenceCheckRunning = true;
+
+  try {
+    for (const [matchId, sockets] of rooms) {
+      const latest = await getLatestSequence(
+        matchId
+      );
+
+      if (latest === null) {
+        continue;
+      }
+
+      for (const socket of sockets) {
+        if (
+          socket.readyState !== WebSocket.OPEN ||
+          socket.replaying
+        ) {
+          continue;
+        }
+
+        if (latest > socket.lastSentSeq) {
+          console.warn(
+            `[WS] Sequence recovery required: ` +
+            `match=${matchId}, ` +
+            `client=${socket.lastSentSeq}, ` +
+            `database=${latest}`
+          );
+
+          sendMessage(socket, {
+            type: "resync_required",
+            expected: socket.lastSentSeq + 1,
+            latest,
+            reason: "Missing persistent deliveries",
+          });
+
+          socket.close(
+            1013,
+            "Sequence recovery required"
+          );
+        }
+      }
+    }
+  } finally {
+    sequenceCheckRunning = false;
+  }
+}
+
 function isBallMessage(
   payload: unknown
 ): payload is BallMessage {
@@ -68,20 +135,25 @@ function sendMessage(
     return false;
   }
 
-  const message = JSON.stringify(payload);
-
-  const bytes = Buffer.byteLength(message);
-
-  if (
-    client.bufferedAmount + bytes >
-    MAX_BUFFER_BYTES
-  ) {
-    client.terminate();
-    return false;
-  }
-
   try {
+    const message = JSON.stringify(payload);
+
+    if (typeof message !== "string") {
+      return false;
+    }
+
+    const bytes = Buffer.byteLength(message);
+
+    if (
+      client.bufferedAmount + bytes >
+      MAX_BUFFER_BYTES
+    ) {
+      client.terminate();
+      return false;
+    }
+
     client.send(message);
+
     return true;
   } catch {
     client.terminate();
@@ -165,6 +237,8 @@ export function broadcastToMatch(
       continue;
     }
 
+    // Broadcast chat, leaderboard,
+    // commentary and summary events
     if (!isBallMessage(payload)) {
       sendMessage(client, payload);
       continue;
@@ -282,8 +356,8 @@ async function replayMissedBalls(
     }
   }
 
-  // Important: no await between draining
-  // pending messages and switching to live.
+  // No await between draining pending
+  // messages and switching to live.
   const pendingBalls = Array.from(
     client.pending.values()
   ).sort((a, b) => a.seq - b.seq);
@@ -309,7 +383,9 @@ async function replayMissedBalls(
   client.replaying = false;
 
   console.log(
-    `[WS] Replay complete: ${client.matchId}, seq=${client.lastSentSeq}`
+    `[WS] Replay complete: ` +
+    `${client.matchId}, ` +
+    `seq=${client.lastSentSeq}`
   );
 }
 
@@ -415,6 +491,7 @@ export function initializeWebSocket(
     }
   );
 
+  // Existing heartbeat mechanism
   const heartbeat = setInterval(() => {
     for (const socket of wss.clients) {
       const client =
@@ -444,12 +521,31 @@ export function initializeWebSocket(
 
   heartbeat.unref();
 
+  // Phase 9 - Automatic sequence verification
+  const sequenceTimer = setInterval(() => {
+    void verifyLiveSequences()
+      .catch(error => {
+        console.error(
+          "[WS] Sequence check failed:",
+          error
+        );
+      });
+  }, SEQUENCE_CHECK_INTERVAL);
+
+  sequenceTimer.unref();
+
+  // Cleanup all background timers
   wss.on("close", () => {
     clearInterval(heartbeat);
+    clearInterval(sequenceTimer);
   });
 
   console.log(
     "WebSocket hub initialized"
+  );
+
+  console.log(
+    "[WS] Sequence recovery enabled (5000ms)"
   );
 
   return wss;

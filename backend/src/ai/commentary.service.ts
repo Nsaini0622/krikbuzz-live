@@ -32,6 +32,10 @@ export async function enhanceBallCommentary(
     return;
   }
 
+  if (ball.commentarySource === "ai") {
+  return;
+}
+
   const facts = {
     batter: ball.batter.name,
     bowler: ball.bowler.name,

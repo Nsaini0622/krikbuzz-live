@@ -4,6 +4,7 @@ import type {
   NextFunction,
 } from "express";
 
+
 import { z } from "zod";
 
 import { ApiError } from "../utils/api-error";
@@ -18,8 +19,9 @@ import {
 } from "../services/chat.service";
 
 import {
-  broadcastToMatch,
-} from "../websocket/hub";
+  dispatchMatchEvent,
+} from "../redis/event-bus";
+
 
 const historyQuerySchema = z
   .object({
@@ -46,7 +48,7 @@ function getMatchId(req: Request): string {
 
 export function createChatController(
   send = sendChatMessage,
-  publish = broadcastToMatch
+  publish = dispatchMatchEvent
 ) {
   return async function postChat(
     req: Request,

@@ -13,6 +13,36 @@ export async function generateInningsSummary(
   inningsNumber: number,
   publish: Publisher
 ): Promise<void> {
+
+  // Phase 9 - Idempotency check
+
+  const summaryIdentity = {
+    matchId,
+    cycle,
+    innings: inningsNumber,
+  };
+
+  const existingSummary =
+    await prisma.inningsSummary.findUnique({
+      where: {
+        matchId_cycle_innings: summaryIdentity,
+      },
+    });
+
+  // Avoid generating an existing AI summary again.
+
+  if (existingSummary?.source === "ai") {
+    publish(matchId, {
+      type: "innings_summary",
+      matchId,
+      summary: existingSummary,
+    });
+
+    return;
+  }
+
+  // Check whether the innings is completed.
+
   const innings = await prisma.innings.findUnique({
     where: {
       matchId_cycle_number: {
@@ -26,6 +56,8 @@ export async function generateInningsSummary(
   if (!innings || !innings.completed) {
     return;
   }
+
+  // Retrieve verified ball-by-ball data.
 
   const balls = await prisma.ball.findMany({
     where: {
@@ -75,6 +107,8 @@ export async function generateInningsSummary(
     .filter(item => item[1] === highest)
     .map(item => item[0]);
 
+  // Generate verified highlights.
+
   const highlights = [
     `${innings.battingTeam} finished on ` +
       `${innings.runs}/${innings.wickets} ` +
@@ -93,6 +127,8 @@ export async function generateInningsSummary(
   let orderedHighlights = highlights;
   let source = "template";
 
+  // AI-assisted highlight ordering.
+
   try {
     const response = await generateAIJson({
       system: `
@@ -105,9 +141,11 @@ Return only JSON:
 Use each index exactly once.
 Do not generate additional facts.
       `.trim(),
+
       input: {
         highlights,
       },
+
       maxTokens: 50,
     });
 
@@ -135,29 +173,53 @@ Do not generate additional facts.
       }
     }
   } catch {
-    // Keep verified highlights.
+    // Keep verified highlights if AI fails.
   }
 
-  const summary = await prisma.inningsSummary.upsert({
-    where: {
-      matchId_cycle_innings: {
-        matchId,
-        cycle,
-        innings: inningsNumber,
-      },
-    },
-    create: {
-      matchId,
-      cycle,
-      innings: inningsNumber,
-      highlights: orderedHighlights,
-      source,
-    },
-    update: {
-      highlights: orderedHighlights,
-      source,
-    },
-  });
+  // Phase 9 - Safe database persistence.
+  // Never overwrite an existing AI summary
+  // with a template fallback.
+
+  const summary = await prisma.$transaction(
+    async tx => {
+      await tx.inningsSummary.upsert({
+        where: {
+          matchId_cycle_innings: summaryIdentity,
+        },
+
+        create: {
+          ...summaryIdentity,
+          highlights: orderedHighlights,
+          source,
+        },
+
+        update: {},
+      });
+
+      await tx.inningsSummary.updateMany({
+        where: {
+          ...summaryIdentity,
+
+          source: {
+            not: "ai",
+          },
+        },
+
+        data: {
+          highlights: orderedHighlights,
+          source,
+        },
+      });
+
+      return tx.inningsSummary.findUniqueOrThrow({
+        where: {
+          matchId_cycle_innings: summaryIdentity,
+        },
+      });
+    }
+  );
+
+  // Broadcast the persisted summary.
 
   publish(matchId, {
     type: "innings_summary",
@@ -165,6 +227,9 @@ Do not generate additional facts.
     summary,
   });
 }
+
+// Preserve the Phase 8 local queue.
+// Used when Redis is disabled.
 
 export function queueInningsSummary(
   matchId: string,

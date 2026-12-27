@@ -5,6 +5,10 @@ import { scorecardController } from "../controllers/scorecard.controller";
 import rateLimit from "express-rate-limit";
 
 import {
+  distributedRateLimit,
+} from "../middleware/distributed-rate-limit";
+
+import {
   askMatchController,
   inningsSummaryController,
 } from "../controllers/ai.controller";
@@ -92,16 +96,11 @@ router.post(
   postChat
 );
 
-const askRateLimiter = rateLimit({
-  windowMs: 60 * 1000,
-  limit: 10,
-  standardHeaders: true,
-  legacyHeaders: false,
-  message: {
-    message:
-      "Too many questions. Please try again in a minute.",
-  },
-});
+const askRateLimiter = distributedRateLimit(
+  "ask",
+  10,
+  60000
+);
 
 router.post(
   "/:id/ask",

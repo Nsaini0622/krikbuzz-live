@@ -2,6 +2,10 @@
 import { Router } from 'express'
 import { rateLimit } from "express-rate-limit";
 
+import {
+  distributedRateLimit,
+} from "../middleware/distributed-rate-limit";
+
 import * as authController from '../controllers/auth.controller'
 
 import {
@@ -10,18 +14,11 @@ import {
 
 const router = Router()
 
-const authLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000,
-  limit: 20,
-
-  standardHeaders: 'draft-7',
-  legacyHeaders: false,
-
-  message: {
-    error:
-      'Too many authentication attempts. Please try again later.',
-  },
-})
+const authLimiter = distributedRateLimit(
+  "auth",
+  20,
+  15 * 60 * 1000
+);
 
 router.post(
   '/signup',
