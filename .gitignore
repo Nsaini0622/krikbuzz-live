@@ -55,3 +55,7 @@ playwright/.cache/
 .env
 .env.*
 !.env.example
+
+# Database backups
+backups/
+*.dump

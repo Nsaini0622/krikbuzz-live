@@ -164,7 +164,12 @@ export default function DetailedScoreboard({
       </div>
 
       {currentBatters.length > 0 && (
-        <div className="kb-table-wrap">
+<div
+  className="kb-table-wrap"
+  tabIndex={0}
+  role="region"
+  aria-label="Scrollable table"
+        >
           <table className="kb-table">
             <caption className="kb-heading">
               Current batters

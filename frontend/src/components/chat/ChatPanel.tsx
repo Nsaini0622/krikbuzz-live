@@ -1,3 +1,4 @@
+
 import {
   useEffect,
   useRef,
@@ -122,7 +123,10 @@ export default function ChatPanel({
     >
       <header className="kb-chat-header">
         <div className="kb-chat-title">
-          <MessagesSquare size={23} />
+          <MessagesSquare
+            size={23}
+            aria-hidden="true"
+          />
 
           <div>
             <h2>Fan Chat</h2>
@@ -135,7 +139,7 @@ export default function ChatPanel({
           data-live={connected}
           role="status"
         >
-          <span />
+          <span aria-hidden="true" />
 
           {connected
             ? "LIVE"
@@ -161,8 +165,15 @@ export default function ChatPanel({
             type="button"
             onClick={chat.retry}
             aria-label="Retry chat history"
+            style={{
+              minWidth: 44,
+              minHeight: 44,
+            }}
           >
-            <RefreshCw size={16} />
+            <RefreshCw
+              size={16}
+              aria-hidden="true"
+            />
           </button>
         </div>
       )}
@@ -174,6 +185,7 @@ export default function ChatPanel({
           role="log"
           aria-label="Chat messages"
           aria-live="polite"
+          tabIndex={0}
           onScroll={handleScroll}
         >
           {chat.hasMore && (
@@ -198,7 +210,10 @@ export default function ChatPanel({
           {!chat.loading &&
             chat.messages.length === 0 && (
               <div className="kb-chat-empty">
-                <MessageCircle size={36} />
+                <MessageCircle
+                  size={36}
+                  aria-hidden="true"
+                />
 
                 <strong>
                   No messages yet
@@ -227,7 +242,10 @@ export default function ChatPanel({
             className="kb-chat-latest"
             onClick={scrollToLatest}
           >
-            <ArrowDown size={15} />
+            <ArrowDown
+              size={15}
+              aria-hidden="true"
+            />
             Latest messages
           </button>
         )}

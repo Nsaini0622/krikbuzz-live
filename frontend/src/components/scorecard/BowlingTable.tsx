@@ -21,8 +21,13 @@ export default function BowlingTable({
           first delivery.
         </div>
       ) : (
-        <div className="kb-table-wrap">
-          <table
+<div
+  className="kb-table-wrap"
+  tabIndex={0}
+  role="region"
+  aria-label="Bowling scorecard"
+>
+            <table
             className="kb-table"
             aria-label={`${innings.bowlingTeam} bowling statistics`}
           >

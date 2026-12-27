@@ -57,7 +57,7 @@ export default function AuthInput({
             placeholder:text-slate-500
             focus:border-emerald-500
             disabled:opacity-60
-            ${isPassword ? 'pr-12' : ''}`}
+            ${isPassword ? 'pr-14' : ''}`}
         />
 
         {isPassword && (
@@ -70,9 +70,19 @@ export default function AuthInput({
             }
             aria-pressed={visible}
             onClick={() => setVisible(!visible)}
-            className="absolute right-4 top-1/2
-              -translate-y-1/2 text-slate-400
-              hover:text-white"
+            className="
+  absolute right-1 top-1/2
+  -translate-y-1/2
+  inline-flex items-center justify-center
+  h-11 w-11
+  min-h-[44px] min-w-[44px]
+  rounded-lg
+  text-slate-400
+  hover:text-white
+  focus-visible:outline-2
+  focus-visible:outline-offset-2
+  focus-visible:outline-emerald-400
+"
           >
             {visible
               ? <EyeOff size={18} />
