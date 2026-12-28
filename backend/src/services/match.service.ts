@@ -24,28 +24,17 @@ export async function seedDemoMatch() {
       },
     });
 
-    for (const team of TEAMS) {
-      for (const [index, name] of team.players.entries()) {
-        await tx.player.upsert({
-          where: {
-            matchId_team_battingOrder: {
-              matchId: match.id,
-              team: team.name,
-              battingOrder: index + 1,
-            },
-          },
-
-          update: {},
-
-          create: {
-            matchId: match.id,
-            team: team.name,
-            name,
-            battingOrder: index + 1,
-          },
-        });
-      }
-    }
+    await tx.player.createMany({
+      data: TEAMS.flatMap((team) =>
+        team.players.map((name, index) => ({
+          matchId: match.id,
+          team: team.name,
+          name,
+          battingOrder: index + 1,
+        }))
+      ),
+      skipDuplicates: true,
+    });
 
     await tx.innings.upsert({
       where: {
